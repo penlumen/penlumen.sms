@@ -102,11 +102,20 @@ export const useClass = () => {
     }
   };
 
+  /** Saves the branch's classes in this order (every class uuid). */
+  const reorder = async (order: string[]) => {
+    const data = (await axiosInstance.put('/api/v1/class/reorder', { order })).data;
+    return data.success
+      ? { success: true as const, data: data.data }
+      : { success: false as const, message: data.message || 'Could not save the order' };
+  };
+
   return {
     index,
     show,
     create,
     update,
     remove,
+    reorder,
   };
 };

@@ -141,9 +141,14 @@ export class DashboardService {
   }
 
   /** Monthly PRESENT-attendance counts (students vs staff) for a given year, for the dashboard chart. */
+  /**
+   * Attendance through one term (the branch's current term unless another
+   * is asked for): students and staff marked present, week by week from the
+   * term's opening date to its close (or today, while it's running).
+   */
   async attendancePerformance(
     branchUuid: string | undefined,
-    yearParam: string | undefined,
+    calendarUuid: string | undefined,
   ) {
     if (!branchUuid) {
       throw new BadRequestException({
@@ -153,51 +158,114 @@ export class DashboardService {
       });
     }
 
-    const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
-    const cacheKey = `dashboard:attendance:${branchUuid}:${year}`;
-
-    const data = await this.cache.remember(cacheKey, 300, async () => {
-      const start = new Date(year, 0, 1);
-      const end = new Date(year + 1, 0, 1);
-
-      const [studentRecords, staffRecords] = await Promise.all([
-        this.prisma.studentAttendance.findMany({
-          where: {
-            branch_uuid: branchUuid,
-            status: 'PRESENT',
-            date: { gte: start, lt: end },
-          },
-          select: { date: true },
-        }),
-        this.prisma.staffAttendance.findMany({
-          where: {
-            branch_uuid: branchUuid,
-            status: 'PRESENT',
-            date: { gte: start, lt: end },
-          },
-          select: { date: true },
-        }),
-      ]);
-
-      const studentsByMonth = new Array(12).fill(0);
-      const staffByMonth = new Array(12).fill(0);
-      studentRecords.forEach(
-        (r) => studentsByMonth[new Date(r.date).getMonth()]++,
-      );
-      staffRecords.forEach((r) => staffByMonth[new Date(r.date).getMonth()]++);
-
-      return MONTH_LABELS.map((month, i) => ({
-        month,
-        students: studentsByMonth[i],
-        staff: staffByMonth[i],
-      }));
+    const terms = await this.prisma.calendar.findMany({
+      where: { branch_uuid: branchUuid },
+      orderBy: [{ open_date: 'desc' }, { created_at: 'desc' }],
+      select: {
+        uuid: true,
+        session: true,
+        term: true,
+        status: true,
+        open_date: true,
+        close_date: true,
+      },
     });
+    const term =
+      (calendarUuid && terms.find((t) => t.uuid === calendarUuid)) ||
+      terms.find((t) => t.status === 'ACTIVE') ||
+      terms[0] ||
+      null;
+
+    let performance: {
+      week: string;
+      dates: string;
+      students: number;
+      staff: number;
+    }[] = [];
+    if (term?.open_date) {
+      const day = 24 * 60 * 60 * 1000;
+      const start = new Date(term.open_date);
+      start.setUTCHours(0, 0, 0, 0);
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const close = term.close_date ? new Date(term.close_date) : today;
+      close.setUTCHours(0, 0, 0, 0);
+      // Up to the last day of the term, or today if it hasn't ended.
+      const last = new Date(Math.min(close.getTime(), today.getTime()));
+      const cacheKey = `dashboard:attendance:${branchUuid}:${term.uuid}:${last.toISOString().slice(0, 10)}`;
+
+      performance = await this.cache.remember(cacheKey, 300, async () => {
+        if (last < start) return [];
+        const endExclusive = new Date(last.getTime() + day);
+        const where = {
+          branch_uuid: branchUuid,
+          status: 'PRESENT' as const,
+          date: { gte: start, lt: endExclusive },
+        };
+        const [studentRecords, staffRecords] = await Promise.all([
+          this.prisma.studentAttendance.findMany({
+            where,
+            select: { date: true },
+          }),
+          this.prisma.staffAttendance.findMany({
+            where,
+            select: { date: true },
+          }),
+        ]);
+
+        const weeks =
+          Math.floor((last.getTime() - start.getTime()) / (7 * day)) + 1;
+        const students = new Array(weeks).fill(0);
+        const staff = new Array(weeks).fill(0);
+        const weekOf = (date: Date) =>
+          Math.min(
+            weeks - 1,
+            Math.floor(
+              (new Date(date).getTime() - start.getTime()) / (7 * day),
+            ),
+          );
+        studentRecords.forEach((r) => students[weekOf(r.date)]++);
+        staffRecords.forEach((r) => staff[weekOf(r.date)]++);
+
+        const short = (d: Date) =>
+          `${d.getUTCDate()} ${MONTH_LABELS[d.getUTCMonth()]}`;
+        return students.map((_, i) => {
+          const from = new Date(start.getTime() + i * 7 * day);
+          const to = new Date(
+            Math.min(from.getTime() + 6 * day, last.getTime()),
+          );
+          return {
+            week: `Wk ${i + 1}`,
+            dates: `${short(from)} – ${short(to)}`,
+            students: students[i],
+            staff: staff[i],
+          };
+        });
+      });
+    }
 
     return {
       status: 200,
       success: true,
       message: 'Attendance performance',
-      data: { year, performance: data },
+      data: {
+        term: term
+          ? {
+              uuid: term.uuid,
+              session: term.session,
+              term: term.term,
+              open_date: term.open_date,
+              close_date: term.close_date,
+            }
+          : null,
+        terms: terms.map((t) => ({
+          uuid: t.uuid,
+          session: t.session,
+          term: t.term,
+          status: t.status,
+        })),
+        performance,
+      },
     };
   }
 }

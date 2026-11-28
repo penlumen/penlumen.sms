@@ -6,6 +6,7 @@ import {
   Headers,
   Param,
   Patch,
+  Put,
   Post,
 } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -24,6 +25,16 @@ export class ClassesController {
     @CurrentUser() user: DecodedUser,
   ) {
     return this.classesService.index(branchUuid, user);
+  }
+
+  @ApiOperation({ summary: 'Save the order of the branch classes' })
+  @Put('reorder')
+  reorder(
+    @Headers('x-branch-session') branchUuid: string,
+    @CurrentUser() user: DecodedUser,
+    @Body() body: { order?: string[] },
+  ) {
+    return this.classesService.reorder(branchUuid, user, body);
   }
 
   @ApiOperation({ summary: 'Create a class' })

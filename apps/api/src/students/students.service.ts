@@ -551,6 +551,148 @@ export class StudentsService {
     };
   }
 
+  /** 1 to 500 distinct student uuids from a bulk action's body. */
+  private bulkUuids(value: unknown): string[] {
+    const uuids = Array.isArray(value)
+      ? [...new Set(value.filter((u): u is string => typeof u === 'string'))]
+      : [];
+    if (!uuids.length || uuids.length > 500) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'Choose between 1 and 500 students at a time',
+      });
+    }
+    return uuids;
+  }
+
+  /**
+   * Changes the status or the class of many students at once (the Students
+   * page's bulk actions). Parents and class teachers hear about class moves,
+   * and connected apps get student.updated, as for one student.
+   */
+  async bulkUpdate(
+    branchUuid: string | undefined,
+    decoded: DecodedUser,
+    body: any,
+  ) {
+    if (decoded.position !== 'ADMINISTRATIVE') {
+      throw new BadRequestException({
+        status: 400,
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+    if (!branchUuid) {
+      throw new BadRequestException({
+        status: 400,
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+    const uuids = this.bulkUuids(body?.uuids);
+    const status = parseRecordStatus(body?.status);
+    const classUuid =
+      typeof body?.class_uuid === 'string' && body.class_uuid
+        ? body.class_uuid
+        : undefined;
+    if (!status && !classUuid) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'Choose a status or a class',
+      });
+    }
+    const targetClass = classUuid
+      ? await this.prisma.class.findFirst({
+          where: { uuid: classUuid, branch_uuid: branchUuid },
+        })
+      : null;
+    if (classUuid && !targetClass) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'Choose a class from this branch',
+      });
+    }
+
+    const students = await this.prisma.student.findMany({
+      where: { uuid: { in: uuids }, branch_uuid: branchUuid },
+      select: { uuid: true, status: true, class_uuid: true },
+    });
+    const changing = students.filter(
+      (s) =>
+        (status && s.status !== status) ||
+        (classUuid && s.class_uuid !== classUuid),
+    );
+    if (changing.length) {
+      await this.prisma.student.updateMany({
+        where: { uuid: { in: changing.map((s) => s.uuid) } },
+        data: {
+          ...(status ? { status } : {}),
+          ...(classUuid ? { class_uuid: classUuid } : {}),
+        },
+      });
+    }
+    const updated = await this.prisma.student.findMany({
+      where: { uuid: { in: changing.map((s) => s.uuid) } },
+      include: { class: true },
+    });
+
+    const moved = targetClass
+      ? updated.filter(
+          (s) =>
+            students.find((before) => before.uuid === s.uuid)?.class_uuid !==
+            classUuid,
+        )
+      : [];
+    for (const s of moved) {
+      await this.notifications.notifyUsers(
+        [s.parent_uuid],
+        branchUuid,
+        'STUDENT_CLASS_CHANGED',
+        'Class changed',
+        `${s.name} has been moved to ${targetClass!.name}.`,
+      );
+    }
+    if (moved.length && targetClass) {
+      await this.notifications.notifyUsers(
+        [targetClass.teacher_uuid, ...targetClass.teachers_uuid],
+        branchUuid,
+        'STUDENT_CLASS_CHANGED',
+        'New students in your class',
+        moved.length === 1
+          ? `${moved[0].name} has joined ${targetClass.name}.`
+          : `${moved.length} students have joined ${targetClass.name}.`,
+        { excludeUuid: decoded.uuid },
+      );
+    }
+    for (const s of updated) {
+      this.webhooks.emit(
+        decoded.school_uuid,
+        s.branch_uuid,
+        'student.updated',
+        {
+          uuid: s.uuid,
+          name: s.name,
+          reg_number: s.reg_number,
+          status: s.status,
+          class: { uuid: s.class_uuid, name: s.class?.name ?? null },
+        },
+      );
+    }
+
+    const unchanged = students.length - changing.length;
+    return {
+      status: 200,
+      success: true,
+      message:
+        `${changing.length} ${changing.length === 1 ? 'student' : 'students'} updated` +
+        (unchanged ? `, ${unchanged} already up to date` : ''),
+      data: { updated: changing.length, unchanged },
+    };
+  }
+
   async remove(
     uuid: string,
     branchUuid: string | undefined,

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -24,6 +25,18 @@ export class StudentsController {
     @CurrentUser() user: DecodedUser,
   ) {
     return this.studentsService.index(branchUuid, user);
+  }
+
+  /** Change the status or class of many students at once. */
+  @ApiOperation({ summary: 'Change the status or class of many students' })
+  @Post('bulk-update')
+  @HttpCode(200)
+  bulkUpdate(
+    @Headers('x-branch-session') branchUuid: string,
+    @CurrentUser() user: DecodedUser,
+    @Body() body: { uuids?: string[]; status?: string; class_uuid?: string },
+  ) {
+    return this.studentsService.bulkUpdate(branchUuid, user, body);
   }
 
   @ApiOperation({ summary: 'Add a student' })

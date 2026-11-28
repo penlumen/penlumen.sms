@@ -45,6 +45,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import type {StudentRecord} from '@/components/app/student-form-sheet';
+import {StudentBulkBar} from '@/components/app/student-bulk-bar';
 import {formatDate} from '@/lib/date';
 
 const PAGE_SIZE = 10;
@@ -65,6 +66,8 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<string | null>(null);
     const [classFilter, setClassFilter] = useState(ALL_CLASSES);
+    // Students picked for a bulk action (kept across pages and filters).
+    const [picked, setPicked] = useState<Set<string>>(new Set());
     const [page, setPage] = useState(1);
     const [pendingDelete, setPendingDelete] = useState<StudentRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -94,6 +97,23 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
         classFilter === ALL_CLASSES ? 'All classes'
             : classFilter === NO_CLASS ? 'No class'
                 : classes.find(([uuid]) => uuid === classFilter)?.[1] || 'All classes';
+
+    const allShownPicked = filtered.length > 0 && filtered.every((s) => picked.has(s.uuid));
+    const someShownPicked = filtered.some((s) => picked.has(s.uuid));
+    const togglePicked = (uuid: string, on: boolean) =>
+        setPicked((current) => {
+            const next = new Set(current);
+            if (on) next.add(uuid);
+            else next.delete(uuid);
+            return next;
+        });
+    /** Picks or unpicks every student matching the search and filters. */
+    const toggleAllShown = (on: boolean) =>
+        setPicked((current) => {
+            const next = new Set(current);
+            filtered.forEach((s) => (on ? next.add(s.uuid) : next.delete(s.uuid)));
+            return next;
+        });
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -206,10 +226,28 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
                 </div>
             </div>
 
+            {picked.size > 0 && (
+                <StudentBulkBar
+                    selected={[...picked]}
+                    onClear={() => setPicked(new Set())}
+                    onDone={() => {
+                        setPicked(new Set());
+                        fetchData();
+                    }}
+                />
+            )}
+
             <div className='overflow-x-auto rounded-md border'>
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead className='w-10'>
+                                <Checkbox
+                                    aria-label='Select all students shown'
+                                    checked={allShownPicked ? true : someShownPicked ? 'indeterminate' : false}
+                                    onCheckedChange={(checked) => toggleAllShown(checked === true)}
+                                />
+                            </TableHead>
                             <TableHead>Name</TableHead>
                             <TableHead>Parent</TableHead>
                             <TableHead>Gender</TableHead>
@@ -221,13 +259,20 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
                     <TableBody>
                         {pageItems.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className='h-24 text-center text-muted-foreground'>
+                                <TableCell colSpan={7} className='h-24 text-center text-muted-foreground'>
                                     No students found.
                                 </TableCell>
                             </TableRow>
                         ) : (
                             pageItems.map((student) => (
-                                <TableRow key={student.uuid}>
+                                <TableRow key={student.uuid} data-state={picked.has(student.uuid) ? 'selected' : undefined}>
+                                    <TableCell>
+                                        <Checkbox
+                                            aria-label={`Select ${student.name}`}
+                                            checked={picked.has(student.uuid)}
+                                            onCheckedChange={(checked) => togglePicked(student.uuid, checked === true)}
+                                        />
+                                    </TableCell>
                                     <TableCell className='font-medium'>
                                         <button
                                             onClick={() => onView(student)}

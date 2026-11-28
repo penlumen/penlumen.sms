@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { parseRecordStatus } from '../common/record-status.js';
@@ -75,8 +76,14 @@ export class ClassesService {
         if (decoded.position === 'ADMINISTRATIVE') {
           classes = await this.prisma.class.findMany({
             where: { branch_uuid: branchUuid },
-            include: { students: true },
-            orderBy: { created_at: 'asc' },
+            include: {
+              students: true,
+              subjects: {
+                select: { uuid: true, name: true, teacher_uuid: true },
+                orderBy: [{ position: 'asc' }, { name: 'asc' }],
+              },
+            },
+            orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
           });
         } else if (decoded.position === 'ACADEMIC') {
           classes = await this.prisma.class.findMany({
@@ -87,8 +94,14 @@ export class ClassesService {
                 { teachers_uuid: { has: decoded.uuid } },
               ],
             },
-            include: { students: true },
-            orderBy: { created_at: 'asc' },
+            include: {
+              students: true,
+              subjects: {
+                select: { uuid: true, name: true, teacher_uuid: true },
+                orderBy: [{ position: 'asc' }, { name: 'asc' }],
+              },
+            },
+            orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
           });
         }
 
@@ -105,6 +118,55 @@ export class ClassesService {
       message: 'Classes retrieved successfully',
       data: { classes: classesWithStudentCount },
     };
+  }
+
+  /** Saves the order administrators dragged the branch's classes into. */
+  async reorder(
+    branchUuid: string | undefined,
+    decoded: DecodedUser,
+    body: any,
+  ) {
+    if (decoded.position !== 'ADMINISTRATIVE') {
+      throw new BadRequestException({
+        status: 400,
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+    if (!branchUuid) {
+      throw new BadRequestException({
+        status: 400,
+        success: false,
+        message: 'Branch session ID (x-branch-session) is required',
+      });
+    }
+    const order: unknown[] = Array.isArray(body?.order) ? body.order : [];
+    const classes = await this.prisma.class.findMany({
+      where: {
+        branch_uuid: branchUuid,
+        branch: { school_uuid: decoded.school_uuid },
+      },
+      select: { uuid: true },
+    });
+    const known = new Set(classes.map((c) => c.uuid));
+    if (
+      order.length !== known.size ||
+      new Set(order).size !== order.length ||
+      !order.every((uuid) => typeof uuid === 'string' && known.has(uuid))
+    ) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'Send every class of the branch, in the new order',
+      });
+    }
+    await this.prisma.$transaction(
+      (order as string[]).map((uuid, position) =>
+        this.prisma.class.update({ where: { uuid }, data: { position } }),
+      ),
+    );
+    await this.cache.delByPrefix(`classes:index:${branchUuid}:`);
+    return this.index(branchUuid, decoded);
   }
 
   async create(
@@ -135,10 +197,16 @@ export class ClassesService {
       });
     }
 
+    // New classes go to the end of the list.
+    const last = await this.prisma.class.aggregate({
+      where: { branch_uuid: branchUuid },
+      _max: { position: true },
+    });
     const result = await this.prisma.class.create({
       data: {
         name,
         capacity,
+        position: (last._max.position ?? -1) + 1,
         branch_uuid: branchUuid,
         teacher_uuid,
         teachers_uuid,

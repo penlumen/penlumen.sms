@@ -36,6 +36,9 @@ export const useStudentPortal = () => ({
     pinStatus: async (studentUuid: string) => unwrap((await axiosInstance.get(`/api/v1/student/pin/${studentUuid}`)).data),
     setPin: async (studentUuid: string, pin: string | null) =>
         unwrap((await axiosInstance.put(`/api/v1/student/pin/${studentUuid}`, {pin})).data),
+    /** The same 6-digit PIN for many students. */
+    setPins: async (uuids: string[], pin: string) =>
+        unwrap((await axiosInstance.post('/api/v1/student/bulk-pin', {uuids, pin})).data),
 });
 
 /** Where each role lands after signing in. */

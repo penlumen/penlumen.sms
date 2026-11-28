@@ -5,7 +5,9 @@ import Cookies from 'js-cookie';
 import {toast} from 'sonner';
 import {Plus} from 'lucide-react';
 
+import Link from 'next/link';
 import {useUser} from '@/hooks/user';
+import {useClass} from '@/hooks/class';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import LoadingPage from '@/components/loading-page';
@@ -14,6 +16,34 @@ import {PersonFormSheet, type PersonRecord} from '@/components/app/person-form-s
 import {PersonDetailSheet} from '@/components/app/person-detail-sheet';
 import {StaffAttendanceTab} from '@/components/app/staff-attendance-tab';
 import {DataTransferMenu} from '@/components/app/data-transfer-menu';
+
+interface StaffClass {
+    uuid: string;
+    name: string;
+    teacher_uuid: string | null;
+    teachers_uuid?: string[];
+    studentCount?: number;
+    subjects?: { uuid: string; name: string; teacher_uuid: string | null }[];
+}
+
+/** The classes a staff member is class teacher of, and the subjects they teach (in class order). */
+function teachingOf(classes: StaffClass[], staffUuid: string) {
+    return {
+        classTeacher: classes.filter(
+            (c) => c.teacher_uuid === staffUuid || (c.teachers_uuid || []).includes(staffUuid),
+        ),
+        subjects: classes.flatMap((c) =>
+            (c.subjects || [])
+                .filter((subject) => subject.teacher_uuid === staffUuid)
+                .map((subject) => ({
+                    subjectUuid: subject.uuid,
+                    subject: subject.name,
+                    classUuid: c.uuid,
+                    className: c.name,
+                })),
+        ),
+    };
+}
 
 export default function StaffPage() {
     const {index} = useUser();
@@ -24,6 +54,10 @@ export default function StaffPage() {
     const [formOpen, setFormOpen] = useState(false);
     const [detailOpen, setDetailOpen] = useState(false);
     const [activePerson, setActivePerson] = useState<PersonRecord | null>(null);
+    // Classes and their subjects, to show what each staff member teaches.
+    const {index: classIndex} = useClass();
+    const [classes, setClasses] = useState<StaffClass[]>([]);
+    const teaches = activePerson ? teachingOf(classes, activePerson.uuid) : null;
 
     const fetchData = async () => {
         setIsLoading(true);
@@ -42,6 +76,9 @@ export default function StaffPage() {
     };
 
     useEffect(() => {
+        classIndex()
+            .then((r: any) => r.success && setClasses(r.data.classes || []))
+            .catch(() => undefined);
         fetchData();
         const userString = Cookies.get('user');
         const user = userString ? JSON.parse(userString) : null;
@@ -82,6 +119,56 @@ export default function StaffPage() {
                 onOpenChange={setDetailOpen}
                 person={activePerson}
                 showAttendance={isAdmin}
+                extra={teaches && (
+                    <div className='space-y-3 py-3'>
+                        <div>
+                            <p className='mb-2 text-sm text-muted-foreground'>
+                                Class teacher{teaches.classTeacher.length ? ` (${teaches.classTeacher.length})` : ''}
+                            </p>
+                            {teaches.classTeacher.length === 0 ? (
+                                <p className='px-2 text-sm text-muted-foreground'>Not a class teacher.</p>
+                            ) : (
+                                <ul className='space-y-1'>
+                                    {teaches.classTeacher.map((c) => (
+                                        <li key={c.uuid}>
+                                            <Link
+                                                href={`/staff/classes/${c.uuid}`}
+                                                className='flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted'
+                                            >
+                                                <span className='font-medium'>{c.name}</span>
+                                                <span className='text-muted-foreground'>
+                                                    {c.studentCount ?? 0} {c.studentCount === 1 ? 'student' : 'students'}
+                                                </span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        <div>
+                            <p className='mb-2 text-sm text-muted-foreground'>
+                                Subjects{teaches.subjects.length ? ` (${teaches.subjects.length})` : ''}
+                            </p>
+                            {teaches.subjects.length === 0 ? (
+                                <p className='px-2 text-sm text-muted-foreground'>No subjects assigned.</p>
+                            ) : (
+                                <ul className='space-y-1'>
+                                    {teaches.subjects.map((item) => (
+                                        <li key={item.subjectUuid}>
+                                            <Link
+                                                href={`/staff/classes/${item.classUuid}`}
+                                                className='flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted'
+                                            >
+                                                <span className='font-medium'>{item.subject}</span>
+                                                <span className='text-muted-foreground'>{item.className}</span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </div>
+                )}
             />
         </>
     );

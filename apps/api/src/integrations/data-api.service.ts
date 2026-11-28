@@ -141,7 +141,7 @@ export class DataApiService {
     const [data, total] = await Promise.all([
       this.prisma.class.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
         skip,
         take: perPage,
         select: {

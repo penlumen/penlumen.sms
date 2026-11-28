@@ -18,9 +18,10 @@ export const useApp = () => {
     }
   };
 
-  const attendancePerformance = async (year?: number): Promise<any> => {
+  /** Week-by-week attendance for a term (the current term when none is given). */
+  const attendancePerformance = async (calendarUuid?: string): Promise<any> => {
     const response = await axiosInstance.get('/api/v1/dashboard/attendance', {
-      params: year ? { year } : {},
+      params: calendarUuid ? { calendar_uuid: calendarUuid } : {},
     });
     const data = response.data;
 

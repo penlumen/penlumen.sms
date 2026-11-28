@@ -37,6 +37,8 @@ export class SubjectsService {
       },
     });
     if (!cls?.branch) return;
+    // The class list carries each class's subjects and teachers.
+    await this.cache.delByPrefix(`classes:index:${cls.branch.uuid}:`);
     const { branch, subjects, ...rest } = cls;
     this.webhooks.emit(branch.school_uuid, branch.uuid, 'class.updated', {
       ...rest,

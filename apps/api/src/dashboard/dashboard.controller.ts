@@ -13,8 +13,11 @@ export class DashboardController {
   @Get('attendance')
   attendance(
     @Headers('x-branch-session') branchUuid: string,
-    @Query('year') year: string,
+    @Query('calendar_uuid') calendarUuid: string,
   ) {
-    return this.dashboardService.attendancePerformance(branchUuid, year);
+    return this.dashboardService.attendancePerformance(
+      branchUuid,
+      calendarUuid,
+    );
   }
 }

@@ -47,13 +47,23 @@ interface CardData {
 }
 
 interface PerformancePoint {
-  month: string;
+  /** "Wk 1", "Wk 2", ... from the term's opening date. */
+  week: string;
+  /** e.g. "8 Sep – 14 Sep". */
+  dates: string;
   students: number;
   staff: number;
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
-const YEAR_OPTIONS = [CURRENT_YEAR - 1, CURRENT_YEAR, CURRENT_YEAR + 1];
+interface TermOption {
+  uuid: string;
+  session: string;
+  term: string | null;
+  status: string;
+}
+
+const termName = (t: { session: string; term: string | null }) =>
+  [t.term, t.session].filter(Boolean).join(' · ');
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -80,9 +90,13 @@ function TrendBadge({ value }: { value: number }) {
 
 function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
+  const dates = payload[0]?.payload?.dates;
   return (
     <div className='rounded-md border bg-background px-3 py-2 shadow-sm text-xs'>
-      <p className='font-medium mb-1'>{label}</p>
+      <p className='font-medium mb-1'>
+        {label}
+        {dates && <span className='ml-1 font-normal text-muted-foreground'>{dates}</span>}
+      </p>
       {payload.map((entry: any) => (
         <div key={entry.dataKey} className='flex items-center gap-1.5'>
           <span
@@ -112,7 +126,8 @@ export default function DashboardPage() {
     total_classes_trend: 0,
   });
   const [performance, setPerformance] = useState<PerformancePoint[]>([]);
-  const [year, setYear] = useState(CURRENT_YEAR);
+  const [terms, setTerms] = useState<TermOption[]>([]);
+  const [termUuid, setTermUuid] = useState('');
 
   const fetchCards = async () => {
     const response = await dashboard();
@@ -123,10 +138,12 @@ export default function DashboardPage() {
     }
   };
 
-  const fetchPerformance = async (selectedYear: number) => {
-    const response = await attendancePerformance(selectedYear);
+  const fetchPerformance = async (calendarUuid?: string) => {
+    const response = await attendancePerformance(calendarUuid);
     if (response.success) {
       setPerformance(response.data.performance || []);
+      setTerms(response.data.terms || []);
+      setTermUuid(response.data.term?.uuid || '');
     }
   };
 
@@ -137,17 +154,18 @@ export default function DashboardPage() {
 
     (async () => {
       setIsLoading(true);
-      await Promise.all([fetchCards(), fetchPerformance(CURRENT_YEAR)]);
+      await Promise.all([fetchCards(), fetchPerformance()]);
       setIsLoading(false);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleYearChange = (value: string) => {
-    const y = Number(value);
-    setYear(y);
-    fetchPerformance(y);
+  const handleTermChange = (value: string) => {
+    if (!value) return;
+    setTermUuid(value);
+    fetchPerformance(value);
   };
+  const selectedTerm = terms.find((t) => t.uuid === termUuid);
 
   const container = {
     hidden: { opacity: 0 },
@@ -263,14 +281,19 @@ export default function DashboardPage() {
                   Staff
                 </span>
               </div>
-              <Select value={String(year)} onValueChange={handleYearChange}>
-                <SelectTrigger size='sm' className='w-24'>
-                  <SelectValue />
+              <Select value={termUuid} onValueChange={handleTermChange} disabled={!terms.length}>
+                <SelectTrigger size='sm' className='w-auto min-w-52 max-w-full' aria-label='Term'>
+                  <SelectValue placeholder='No terms yet'>
+                    {selectedTerm
+                      ? `${termName(selectedTerm)}${selectedTerm.status === 'ACTIVE' ? ' (current)' : ''}`
+                      : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {YEAR_OPTIONS.map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
+                  {terms.map((t) => (
+                    <SelectItem key={t.uuid} value={t.uuid}>
+                      {termName(t)}
+                      {t.status === 'ACTIVE' ? ' (current)' : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -278,7 +301,14 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className='h-72 w-full'>
+          <div className='relative h-72 w-full'>
+            {!performance.length && (
+              <p className='absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-muted-foreground'>
+                {selectedTerm
+                  ? 'No attendance yet: the term needs an opening date in Calendar, and attendance taken.'
+                  : 'Add a term in Calendar to see attendance through it.'}
+              </p>
+            )}
             <ResponsiveContainer width='100%' height='100%'>
               <LineChart
                 data={performance}
@@ -290,7 +320,7 @@ export default function DashboardPage() {
                   className='stroke-muted'
                 />
                 <XAxis
-                  dataKey='month'
+                  dataKey='week'
                   tickLine={false}
                   axisLine={false}
                   tick={{ fontSize: 12 }}

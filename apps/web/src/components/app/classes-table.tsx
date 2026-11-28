@@ -1,13 +1,15 @@
 'use client';
 
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
+import Cookies from 'js-cookie';
 import {toast} from 'sonner';
 import {
+    ArrowDown,
+    ArrowUp,
     Bus,
-    ChevronLeft,
-    ChevronRight,
     Download,
+    GripVertical,
     Eye,
     Filter,
     Pencil,
@@ -37,8 +39,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import type {ClassRecord} from '@/components/app/class-form-sheet';
-
-const PAGE_SIZE = 10;
+import {cn} from '@/lib/utils';
 
 interface ClassesTableProps {
     classes: ClassRecord[];
@@ -48,23 +49,57 @@ interface ClassesTableProps {
 }
 
 export function ClassesTable({classes, teacherNames, onEdit, fetchData}: ClassesTableProps) {
-    const {remove} = useClass();
+    const {remove, reorder} = useClass();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<string | null>(null);
-    const [page, setPage] = useState(1);
     const [pendingDelete, setPendingDelete] = useState<ClassRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
+    // The classes in their saved order, moved here first while a new order saves.
+    const [ordered, setOrdered] = useState<ClassRecord[]>(classes);
+    const [dragging, setDragging] = useState<string | null>(null);
+    const [savingOrder, setSavingOrder] = useState(false);
+    const [canReorder, setCanReorder] = useState(false);
+
+    useEffect(() => setOrdered(classes), [classes]);
+    useEffect(() => {
+        // Administrative staff set the order (the API checks this too).
+        const viewer = JSON.parse(Cookies.get('user') || 'null');
+        setCanReorder(viewer?.position === 'ADMINISTRATIVE');
+    }, []);
 
     const filtered = useMemo(() => {
-        return classes.filter((cls) => {
+        return ordered.filter((cls) => {
             const matchesSearch = !search || cls.name.toLowerCase().includes(search.toLowerCase());
             const matchesStatus = !statusFilter || cls.status === statusFilter;
             return matchesSearch && matchesStatus;
         });
-    }, [classes, search, statusFilter]);
+    }, [ordered, search, statusFilter]);
+    // Reordering works on the full list, so not while it's searched or filtered.
+    const canMove = canReorder && !search && !statusFilter && !savingOrder;
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    /** Moves a class and saves the new order; puts it back if saving fails. */
+    const moveClass = async (uuid: string, toIndex: number) => {
+        const from = ordered.findIndex((c) => c.uuid === uuid);
+        if (from === -1 || toIndex < 0 || toIndex >= ordered.length || from === toIndex) return;
+        const previous = ordered;
+        const next = [...ordered];
+        const [moved] = next.splice(from, 1);
+        next.splice(toIndex, 0, moved);
+        setOrdered(next);
+        setSavingOrder(true);
+        try {
+            const response = await reorder(next.map((c) => c.uuid));
+            if (!response.success) {
+                setOrdered(previous);
+                toast.error(response.message);
+            }
+        } catch (e: any) {
+            setOrdered(previous);
+            toast.error(e?.response?.data?.message || e.message || 'Could not save the order');
+        } finally {
+            setSavingOrder(false);
+        }
+    };
 
     const handleExportCsv = () => {
         const rows = [
@@ -115,10 +150,7 @@ export function ClassesTable({classes, teacherNames, onEdit, fetchData}: Classes
                         placeholder='Search'
                         className='pl-8'
                         value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value);
-                            setPage(1);
-                        }}
+                        onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
                 <div className='flex items-center gap-2'>
@@ -155,6 +187,7 @@ export function ClassesTable({classes, teacherNames, onEdit, fetchData}: Classes
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            {canReorder && <TableHead className='w-32'>Order</TableHead>}
                             <TableHead>Name</TableHead>
                             <TableHead>Teacher</TableHead>
                             <TableHead>Students</TableHead>
@@ -163,21 +196,67 @@ export function ClassesTable({classes, teacherNames, onEdit, fetchData}: Classes
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {pageItems.length === 0 ? (
+                        {filtered.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={5} className='h-24 text-center text-muted-foreground'>
+                                <TableCell colSpan={canReorder ? 6 : 5} className='h-24 text-center text-muted-foreground'>
                                     No classes found.
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            pageItems.map((cls) => {
+                            filtered.map((cls) => {
+                                const index = ordered.findIndex((c) => c.uuid === cls.uuid);
                                 const count = cls.studentCount ?? 0;
                                 const capacity = cls.capacity || 0;
                                 const percent = capacity > 0 ? Math.min(100, (count / capacity) * 100) : 0;
                                 const atCapacity = capacity > 0 && count >= capacity;
 
                                 return (
-                                    <TableRow key={cls.uuid}>
+                                    <TableRow
+                                        key={cls.uuid}
+                                        draggable={canMove}
+                                        onDragStart={(e) => {
+                                            setDragging(cls.uuid);
+                                            e.dataTransfer.effectAllowed = 'move';
+                                        }}
+                                        onDragOver={(e) => {
+                                            if (dragging && dragging !== cls.uuid) e.preventDefault();
+                                        }}
+                                        onDrop={(e) => {
+                                            e.preventDefault();
+                                            if (dragging) void moveClass(dragging, index);
+                                            setDragging(null);
+                                        }}
+                                        onDragEnd={() => setDragging(null)}
+                                        className={cn(canMove && 'cursor-grab', dragging === cls.uuid && 'opacity-50')}
+                                    >
+                                        {canReorder && (
+                                            <TableCell>
+                                                <div className='flex items-center gap-1 text-muted-foreground'>
+                                                    <GripVertical className='h-4 w-4'/>
+                                                    <span className='w-5 text-sm tabular-nums'>{index + 1}</span>
+                                                    <Button
+                                                        variant='ghost'
+                                                        size='icon'
+                                                        className='h-7 w-7'
+                                                        aria-label={`Move ${cls.name} up`}
+                                                        disabled={!canMove || index === 0}
+                                                        onClick={() => moveClass(cls.uuid, index - 1)}
+                                                    >
+                                                        <ArrowUp className='h-3.5 w-3.5'/>
+                                                    </Button>
+                                                    <Button
+                                                        variant='ghost'
+                                                        size='icon'
+                                                        className='h-7 w-7'
+                                                        aria-label={`Move ${cls.name} down`}
+                                                        disabled={!canMove || index === ordered.length - 1}
+                                                        onClick={() => moveClass(cls.uuid, index + 1)}
+                                                    >
+                                                        <ArrowDown className='h-3.5 w-3.5'/>
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        )}
                                         <TableCell className='font-medium'>
                                             <Link
                                                 href={`/staff/classes/${cls.uuid}`}
@@ -234,29 +313,9 @@ export function ClassesTable({classes, teacherNames, onEdit, fetchData}: Classes
                 </Table>
             </div>
 
-            <div className='flex items-center justify-between'>
-                <span className='text-sm text-muted-foreground'>
-                    Page {page} of {totalPages}
-                </span>
-                <div className='flex gap-1'>
-                    <Button
-                        variant='outline'
-                        size='icon'
-                        disabled={page <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                        <ChevronLeft className='h-4 w-4'/>
-                    </Button>
-                    <Button
-                        variant='outline'
-                        size='icon'
-                        disabled={page >= totalPages}
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    >
-                        <ChevronRight className='h-4 w-4'/>
-                    </Button>
-                </div>
-            </div>
+            {canReorder && (search || statusFilter) && (
+                <p className='text-xs text-muted-foreground'>Clear the search and filters to change the order.</p>
+            )}
 
             <Dialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
                 <DialogContent>

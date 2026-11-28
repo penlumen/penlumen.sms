@@ -231,6 +231,57 @@ export class StudentPortalService {
     };
   }
 
+  /** Staff give many students the same portal PIN (Students page bulk action). */
+  async setPins(
+    branchUuid: string | undefined,
+    decoded: DecodedUser,
+    body: any,
+  ) {
+    this.assertManager(decoded);
+    const uuids = Array.isArray(body?.uuids)
+      ? [
+          ...new Set(
+            body.uuids.filter(
+              (u: unknown): u is string => typeof u === 'string',
+            ),
+          ),
+        ]
+      : [];
+    if (!uuids.length || uuids.length > 500) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'Choose between 1 and 500 students at a time',
+      });
+    }
+    const pin = String(body?.pin ?? '').trim();
+    if (!PIN.test(pin)) {
+      throw new UnprocessableEntityException({
+        status: 422,
+        success: false,
+        message: 'The PIN must be 6 digits',
+      });
+    }
+    const result = await this.prisma.student.updateMany({
+      where: {
+        uuid: { in: uuids as string[] },
+        branch: { school_uuid: decoded.school_uuid },
+        ...(branchUuid ? { branch_uuid: branchUuid } : {}),
+      },
+      data: {
+        pin_hash: await this.hashing.createHash(pin),
+        pin_failed: 0,
+        pin_locked_until: null,
+      },
+    });
+    return {
+      status: 200,
+      success: true,
+      message: `PIN set for ${result.count} ${result.count === 1 ? 'student' : 'students'}`,
+      data: { updated: result.count },
+    };
+  }
+
   /** Staff set or clear a student's portal PIN. */
   async setPin(uuid: string, decoded: DecodedUser, body: any) {
     this.assertManager(decoded);

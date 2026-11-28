@@ -118,6 +118,14 @@ export const useStudent = () => {
     }
   };
 
+  /** Change the status or class of many students at once. */
+  const bulkUpdate = async (uuids: string[], change: { status?: string; class_uuid?: string }) => {
+    const data = (await axiosInstance.post('/api/v1/student/bulk-update', { uuids, ...change })).data;
+    return data.success
+      ? { success: true as const, message: data.message as string, data: data.data }
+      : { success: false as const, message: data.message || 'Something went wrong' };
+  };
+
   return {
     show,
     index,
@@ -125,5 +133,6 @@ export const useStudent = () => {
     update,
     remove,
     nextRegNumber,
+    bulkUpdate,
   };
 };

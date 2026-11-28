@@ -40,6 +40,18 @@ export class StudentPortalController {
     return this.portal.pinStatus(uuid, user);
   }
 
+  /** Staff: give many students the same 6-digit portal PIN. */
+  @ApiOperation({ summary: 'Give many students the same portal PIN' })
+  @Post('student/bulk-pin')
+  @HttpCode(200)
+  setPins(
+    @Headers('x-branch-session') branchUuid: string,
+    @CurrentUser() user: DecodedUser,
+    @Body() body: { uuids?: string[]; pin?: string },
+  ) {
+    return this.portal.setPins(branchUuid, user, body);
+  }
+
   /** Staff: set (6 digits) or clear (null) a student's portal PIN. */
   @ApiOperation({ summary: "Set or remove a student's portal PIN" })
   @ApiBody({ type: StudentPinBody })
