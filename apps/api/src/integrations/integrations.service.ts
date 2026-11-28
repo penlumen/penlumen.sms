@@ -15,16 +15,41 @@ import { WEBHOOK_EVENTS, WebhooksService } from './webhooks.service.js';
 
 type App = Prisma.IntegrationAppGetPayload<object>;
 
-/** http is only allowed for local development addresses. */
+/**
+ * Whether a host is on this computer or the school's own network: apps such
+ * as Exams often run on a school server reached by its LAN address
+ * (192.168.x.x), where https isn't available.
+ */
+function onLocalNetwork(hostname: string) {
+  if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return true;
+  if (/\.(local|lan|home\.arpa)$/i.test(hostname)) return true;
+  const ip = hostname.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (!ip) return false;
+  const [a, b] = [Number(ip[1]), Number(ip[2])];
+  // Private ranges: 10/8, 172.16/12, 192.168/16 (and loopback 127/8).
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+/** https, or http on this computer or the school's own network. */
 function validUrl(value: string) {
   try {
     const url = new URL(value);
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    return url.protocol === 'https:' || (url.protocol === 'http:' && local);
+    return (
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' && onLocalNetwork(url.hostname))
+    );
   } catch {
     return false;
   }
 }
+
+const HTTPS_HINT =
+  "must be a full https:// address (http:// is allowed on this computer or the school's network, e.g. http://192.168.0.10:8080)";
 
 /** School Settings › Integrations (school administrators). */
 @Injectable()
@@ -132,8 +157,7 @@ export class IntegrationsService {
 
     if ('app_url' in body) {
       const url = typeof body.app_url === 'string' ? body.app_url.trim() : '';
-      if (url && !validUrl(url))
-        this.invalid('The app address must start with https://');
+      if (url && !validUrl(url)) this.invalid(`The app address ${HTTPS_HINT}`);
       data.app_url = url || null;
     }
     if ('redirect_uris' in body) {
@@ -144,15 +168,13 @@ export class IntegrationsService {
         : [];
       if (uris.length > 10) this.invalid('Add at most 10 redirect URIs');
       const bad = uris.find((u) => !validUrl(u) || u.includes('#'));
-      if (bad)
-        this.invalid(`Redirect URI ${bad} must be a full https:// address`);
+      if (bad) this.invalid(`Redirect URI ${bad} ${HTTPS_HINT}`);
       data.redirect_uris = [...new Set(uris)];
     }
     if ('webhook_url' in body) {
       const url =
         typeof body.webhook_url === 'string' ? body.webhook_url.trim() : '';
-      if (url && !validUrl(url))
-        this.invalid('The webhook URL must start with https://');
+      if (url && !validUrl(url)) this.invalid(`The webhook URL ${HTTPS_HINT}`);
       data.webhook_url = url || null;
     }
     if ('webhook_events' in body) {
