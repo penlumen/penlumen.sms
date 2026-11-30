@@ -73,9 +73,13 @@ export function originOf(value: unknown) {
   }
 }
 
+/** Addresses that only work on one computer, never a school's real portal. */
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
 /**
  * Remembers where a school's portal lives the first time someone signs in
- * from it (the browser's Origin), unless the school already has one set.
+ * from it (the browser's Origin). A localhost address (a developer's copy)
+ * is never learnt, and is replaced by the first real one.
  */
 export async function rememberSchoolWebUrl(
   prisma: { school: { updateMany: (args: any) => Promise<any> } },
@@ -83,10 +87,17 @@ export async function rememberSchoolWebUrl(
   origin: unknown,
 ) {
   const url = originOf(origin);
-  if (!url) return;
+  if (!url || LOCAL_HOST.test(url)) return;
   await prisma.school
     .updateMany({
-      where: { uuid: schoolUuid, web_url: null },
+      where: {
+        uuid: schoolUuid,
+        OR: [
+          { web_url: null },
+          { web_url: { startsWith: 'http://localhost' } },
+          { web_url: { startsWith: 'http://127.0.0.1' } },
+        ],
+      },
       data: { web_url: url },
     })
     .catch(() => undefined);
