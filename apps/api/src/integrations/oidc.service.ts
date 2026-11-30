@@ -14,9 +14,10 @@ import {
 import jwt from 'jsonwebtoken';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { requestBaseUrl } from '../common/request-url.js';
 import { DecodedUser } from '../common/types/auth.js';
 import { decryptSecret, encryptSecret } from '../common/secrets.js';
-import { webUrl } from '../mail/mail.service.js';
+import { schoolWebUrl } from '../mail/mail.service.js';
 import { APP_CATALOG } from './app-catalog.js';
 
 export const sha256 = (value: string) =>
@@ -29,10 +30,15 @@ export const DATA_SCOPE = 'school.read';
 export const SCORES_SCOPE = 'results.write';
 const APP_SCOPES = [DATA_SCOPE, SCORES_SCOPE];
 
-/** Public base URL of this API, for the issuer and endpoint URLs. */
+/**
+ * Public base URL of this API, for the issuer and endpoint URLs:
+ * API_PUBLIC_URL when set, otherwise the address the request came in on.
+ */
 export const apiUrl = () =>
   (
-    process.env.API_PUBLIC_URL || `http://localhost:${process.env.PORT || 5445}`
+    process.env.API_PUBLIC_URL ||
+    requestBaseUrl() ||
+    `http://localhost:${process.env.PORT || 5445}`
   ).replace(/\/$/, '');
 export const issuer = () => `${apiUrl()}/api/v1/oidc`;
 
@@ -181,12 +187,13 @@ export class OidcService {
    * app, which signs them in (if needed) and calls approve().
    */
   async authorizeRedirect(query: Record<string, any>) {
-    await this.appForRequest(query);
+    const { app } = await this.appForRequest(query);
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
       if (typeof value === 'string') params.set(key, value);
     }
-    return `${webUrl()}/oauth/authorize?${params.toString()}`;
+    const base = await schoolWebUrl(this.prisma, app.school_uuid);
+    return `${base}/oauth/authorize?${params.toString()}`;
   }
 
   /** Step 2, from the web app with the signed-in person's token. */

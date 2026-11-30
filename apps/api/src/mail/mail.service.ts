@@ -38,9 +38,59 @@ export interface SendResult {
 
 const quote = (name: string) => `"${name.replace(/["\\]/g, '')}"`;
 
-/** Base URL of the web app, for links in emails. */
+/** Base URL of the web app when a school hasn't one of its own. */
 export const webUrl = () =>
   (process.env.WEB_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+
+/**
+ * A school's portal address, for links in its emails and app sign-in: its
+ * own (School Settings, or learnt at first sign-in), else WEB_APP_URL.
+ */
+export async function schoolWebUrl(
+  prisma: { school: { findUnique: (args: any) => Promise<any> } },
+  schoolUuid: string | null | undefined,
+) {
+  if (schoolUuid) {
+    const school = await prisma.school.findUnique({
+      where: { uuid: schoolUuid },
+      select: { web_url: true },
+    });
+    if (school?.web_url) return String(school.web_url).replace(/\/$/, '');
+  }
+  return webUrl();
+}
+
+/** http(s)://host[:port] of a web address, or null. */
+export function originOf(value: unknown) {
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.origin
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remembers where a school's portal lives the first time someone signs in
+ * from it (the browser's Origin), unless the school already has one set.
+ */
+export async function rememberSchoolWebUrl(
+  prisma: { school: { updateMany: (args: any) => Promise<any> } },
+  schoolUuid: string,
+  origin: unknown,
+) {
+  const url = originOf(origin);
+  if (!url) return;
+  await prisma.school
+    .updateMany({
+      where: { uuid: schoolUuid, web_url: null },
+      data: { web_url: url },
+    })
+    .catch(() => undefined);
+}
 
 /**
  * Sends a school's email: through its own SMTP server when it set one up in
@@ -265,7 +315,7 @@ export class MailService {
           action: {
             label:
               user.role === 'PARENT' ? 'Open parent portal' : 'Open portal',
-            url: `${webUrl()}/login`,
+            url: `${await schoolWebUrl(this.prisma, branch.school_uuid)}/login`,
           },
         });
       }

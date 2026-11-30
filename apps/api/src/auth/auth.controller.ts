@@ -24,8 +24,12 @@ export class AuthController {
   @ApiBody({ type: LoginBody })
   @Post('login')
   @HttpCode(200)
-  login(@Headers('x-school-token') schoolToken: string, @Body() body: any) {
-    return this.authService.login(schoolToken, body);
+  login(
+    @Headers('x-school-token') schoolToken: string,
+    @Headers('origin') origin: string,
+    @Body() body: any,
+  ) {
+    return this.authService.login(schoolToken, body, origin);
   }
 
   @Get('profile')

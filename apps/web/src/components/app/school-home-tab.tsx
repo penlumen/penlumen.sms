@@ -38,6 +38,7 @@ export function SchoolHomeTab({school, onSaved}: { school: SchoolSettings; onSav
         email: school.email || '',
         address: school.address || '',
         subtext: school.subtext || '',
+        web_url: school.web_url || '',
     });
     const [features, setFeatures] = useState<ContentItem[]>(
         school.features?.length ? school.features : DEFAULT_FEATURES,
@@ -146,6 +147,20 @@ export function SchoolHomeTab({school, onSaved}: { school: SchoolSettings; onSav
                             <Label htmlFor='school-email'>Email Address</Label>
                             <Input id='school-email' type='email' value={info.email} onChange={(e) => setInfo({...info, email: e.target.value})}/>
                         </div>
+                    </div>
+
+                    <div className='space-y-2'>
+                        <Label htmlFor='school-web-url'>Portal address</Label>
+                        <Input
+                            id='school-web-url'
+                            inputMode='url'
+                            placeholder='https://portal.myschool.com'
+                            value={info.web_url}
+                            onChange={(e) => setInfo({...info, web_url: e.target.value})}
+                        />
+                        <p className='text-xs text-muted-foreground'>
+                            Where your school opens this portal. Used for links in emails and for signing in to connected apps. Filled in automatically the first time someone signs in.
+                        </p>
                     </div>
 
                     <div className='space-y-2'>

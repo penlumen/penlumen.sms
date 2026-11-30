@@ -23,6 +23,8 @@ export interface SchoolProfile {
     values: ContentItem[] | null;
     theme: SchoolTheme | null;
     website_enabled: boolean;
+    /** The portal's own address, e.g. https://portal.myschool.com. */
+    web_url?: string | null;
 }
 
 export interface Facility {

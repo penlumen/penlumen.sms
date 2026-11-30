@@ -105,6 +105,9 @@ model School {
   contact String?
   avatar  String?
   address String?
+  /// The school portal's address, e.g. https://portal.myschool.com (links in
+  /// emails, app sign-in). Set on first sign-in; editable in School Settings.
+  web_url String?
   city    String?
   state   String?
   country String?

@@ -9,7 +9,7 @@ import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HashingService } from '../common/hashing.service.js';
 import { DecodedUser } from '../common/types/auth.js';
-import { MailService, webUrl } from './mail.service.js';
+import { MailService, schoolWebUrl } from './mail.service.js';
 
 type Purpose = 'invite' | 'reset';
 
@@ -49,7 +49,12 @@ export class PasswordService {
         },
       }),
     ]);
-    return `${webUrl()}/set-password?token=${token}`;
+    const user = await this.prisma.user.findUnique({
+      where: { uuid: userUuid },
+      select: { school_uuid: true },
+    });
+    const base = await schoolWebUrl(this.prisma, user?.school_uuid);
+    return `${base}/set-password?token=${token}`;
   }
 
   /** Emails a new account its set-password link. Never throws. */

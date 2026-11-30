@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import jwt from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { rememberSchoolWebUrl } from '../mail/mail.service.js';
 import { HashingService } from '../common/hashing.service.js';
 import { DecodedUser } from '../common/types/auth.js';
 import { Role } from '@prisma/client';
@@ -140,6 +141,7 @@ export class AuthService {
   async login(
     schoolToken: string | undefined,
     body: { email?: string; password?: string; role?: string },
+    origin?: string,
   ) {
     if (!schoolToken) {
       throw new BadRequestException({
@@ -157,6 +159,9 @@ export class AuthService {
         message: 'Invalid school token',
       });
     }
+
+    // The first sign-in from the school's own domain tells us its address.
+    await rememberSchoolWebUrl(this.prisma, school.uuid, origin);
 
     const { email, password, role } = body;
     if (!email || !password || !role) {

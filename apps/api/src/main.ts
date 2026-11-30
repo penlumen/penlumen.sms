@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { setupSwagger } from './swagger.js';
+import { requestUrlMiddleware } from './common/request-url.js';
 
 async function bootstrap() {
   // rawBody lets the Paystack webhook check its signature against the exact bytes sent.
@@ -12,6 +13,8 @@ async function bootstrap() {
     rawBody: true,
   });
 
+  // Remembers the address each request came in on (see request-url.ts).
+  app.use(requestUrlMiddleware);
   // Spreadsheet imports send up to 2,000 rows as JSON.
   app.useBodyParser('json', { limit: '5mb' });
   app.setGlobalPrefix('api/v1');

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizePhone } from '../common/phone.js';
+import { originOf } from '../mail/mail.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { DecodedUser } from '../common/types/auth.js';
 import { sanitizeHtml } from '../common/sanitize-html.js';
@@ -29,6 +30,7 @@ const SCHOOL_PROFILE = {
   values: true,
   theme: true,
   website_enabled: true,
+  web_url: true,
 };
 
 interface ContentItem {
@@ -142,6 +144,21 @@ export class SchoolService {
     }
     if ('contact' in body)
       data.contact = normalizePhone(body.contact, 'Phone number');
+    if ('web_url' in body) {
+      const raw = this.text(body.web_url, 300);
+      const url = raw
+        ? originOf(raw.includes('://') ? raw : `https://${raw}`)
+        : null;
+      if (raw && !url) {
+        throw new UnprocessableEntityException({
+          status: 422,
+          success: false,
+          message:
+            'Portal address must be a web address, e.g. https://portal.myschool.com',
+        });
+      }
+      data.web_url = url;
+    }
     for (const field of ['address', 'avatar', 'subtext']) {
       if (field in body) data[field] = this.text(body[field], 1000);
     }
