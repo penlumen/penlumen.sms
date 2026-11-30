@@ -147,6 +147,7 @@ Content-Type: application/json
   "subject": "Mathematics",
   "component": "assessment",
   "calendar_uuid": "optional: the term; defaults to the branch's active term",
+  "mode": "optional: append (default) or replace",
   "scores": [
     { "student_uuid": "...", "score": 8.5 },
     { "student_uuid": "...", "score": 10 }
@@ -159,11 +160,14 @@ Content-Type: application/json
 - `score` is marks **on the report's scale**: if a CA test counts for 10 of
   the 40 assessment marks, send 10 for full marks. Scale the raw paper score
   in your app.
-- A subject's assessment on the report is the **sum** of every app score sent
-  for it that term, so CA 1, CA 2 and a mid-term test can be sent as three
-  `source_id`s. Sending the same `source_id` again replaces that test's score
-  instead of adding to it.
-- App scores replace whatever a teacher typed for that subject's component.
+- `mode` says what happens to the subject's component on the report:
+  - `append` (the default) **adds** the score to what the report already has,
+    including marks a teacher typed in, so CA 1, CA 2 and a mid-term test can
+    be sent as three `source_id`s. Sending the same `source_id` again swaps
+    that test's earlier score for the new one instead of adding it twice.
+  - `replace` makes the score the report's whole assessment (or examination),
+    overwriting what was there.
+- Withdrawing a test (`DELETE`, below) takes its score back off the report.
 - Up to 500 scores per request.
 
 The answer lists what happened to each student:

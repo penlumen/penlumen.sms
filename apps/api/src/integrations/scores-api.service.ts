@@ -51,9 +51,14 @@ function invalid(message: string): never {
 
 /**
  * Lets connected apps record test, CA and exam scores on students' reports
- * (scope results.write). Each score is kept as an AppScore; a subject's
- * assessment or examination on the report is the sum of the app scores for
- * that term, subject and component. Approved reports are never changed.
+ * (scope results.write). Each score is kept as an AppScore, and changes the
+ * subject's assessment or examination on the report:
+ * - mode "append" (the default) adds it to what the report already has,
+ *   including scores typed in by teachers; sending the same test again swaps
+ *   its earlier score for the new one, so it never counts twice;
+ * - mode "replace" makes it the report's score, overwriting what was there.
+ * Withdrawing a test takes its score back off. Approved reports are never
+ * changed.
  */
 @Injectable()
 export class ScoresApiService {
@@ -83,6 +88,13 @@ export class ScoresApiService {
     const calendarUuid = text(body?.calendar_uuid, 'calendar_uuid', 64, false);
     const component = COMPONENTS[String(body?.component ?? '').toLowerCase()];
     if (!component) invalid('component must be assessment or examination');
+    const mode =
+      body?.mode === undefined || body?.mode === null || body?.mode === ''
+        ? 'append'
+        : String(body.mode).toLowerCase();
+    if (mode !== 'append' && mode !== 'replace') {
+      invalid('mode must be append or replace');
+    }
 
     const scores = body?.scores;
     if (!Array.isArray(scores) || !scores.length) {
@@ -117,6 +129,7 @@ export class ScoresApiService {
           title,
           calendarUuid,
           component,
+          mode: mode as 'append' | 'replace',
           limitsByBranch,
         }),
       );
@@ -136,6 +149,7 @@ export class ScoresApiService {
       title: string | null;
       calendarUuid: string | null;
       component: ScoreComponent;
+      mode: 'append' | 'replace';
       limitsByBranch: Map<string, ScoreLimits>;
     },
   ): Promise<Outcome> {
@@ -154,7 +168,11 @@ export class ScoresApiService {
         uuid: true,
         branch_uuid: true,
         class: {
-          select: { uuid: true, name: true, subjects: { select: { name: true } } },
+          select: {
+            uuid: true,
+            name: true,
+            subjects: { select: { name: true } },
+          },
         },
       },
     });
@@ -162,9 +180,7 @@ export class ScoresApiService {
       return skip('Student not found');
     }
     if (!student.class.subjects.some((s) => s.name === input.subject)) {
-      return skip(
-        `${input.subject} isn't a subject in ${student.class.name}`,
-      );
+      return skip(`${input.subject} isn't a subject in ${student.class.name}`);
     }
 
     const calendar = await this.prisma.calendar.findFirst({
@@ -214,16 +230,34 @@ export class ScoresApiService {
           },
           update: { title: input.title, score: entry.score, ...target },
         });
-        const totals = await this.applyTotal(tx, target, limits!, student.class);
+        const samePlace =
+          !!before &&
+          before.calendar_uuid === target.calendar_uuid &&
+          before.subject === target.subject &&
+          before.component === target.component;
+        // Append: what's there, without this test's earlier score, plus the
+        // new one. Replace: just the new one.
+        const earlier = samePlace ? Number(before!.score) : 0;
+        const totals = await this.applyScore(
+          tx,
+          target,
+          limits!,
+          student.class,
+          (current) =>
+            input.mode === 'replace'
+              ? entry.score
+              : current - earlier + entry.score,
+        );
         // The same test moved to another subject, term or component: the old
         // place loses its score.
-        if (
-          before &&
-          (before.calendar_uuid !== target.calendar_uuid ||
-            before.subject !== target.subject ||
-            before.component !== target.component)
-        ) {
-          await this.applyTotal(tx, before, limits!, null);
+        if (before && !samePlace) {
+          await this.applyScore(
+            tx,
+            before,
+            limits!,
+            null,
+            (current) => current - Number(before.score),
+          );
         }
         return { student_uuid: student.uuid, status: 'saved', ...totals };
       });
@@ -234,37 +268,24 @@ export class ScoresApiService {
   }
 
   /**
-   * Writes the sum of the app scores for one subject's component onto the
-   * student's report for that term, creating the report and its subject row
-   * when needed (only when `cls` is given). Skips approved reports.
+   * Changes one subject's component (assessment or examination) on the
+   * student's report for that term to `next(current)`, never below 0,
+   * creating the report and its subject row when needed (only when `cls` is
+   * given). Skips approved reports, and totals over the branch's limit.
    */
-  private async applyTotal(
+  private async applyScore(
     tx: Tx,
     target: Target,
     limits: ScoreLimits,
     cls: { uuid: string; name: string } | null,
+    next: (current: number) => number,
   ) {
-    const sum = await tx.appScore.aggregate({
-      where: {
-        student_uuid: target.student_uuid,
-        calendar_uuid: target.calendar_uuid,
-        subject: target.subject,
-        component: target.component,
-      },
-      _sum: { score: true },
-    });
-    const total = round2(Number(sum._sum.score ?? 0));
     const field =
       target.component === 'ASSESSMENT' ? 'assessment' : 'examination';
     const max =
       target.component === 'ASSESSMENT'
         ? limits.assessment_max
         : limits.examination_max;
-    if (total > max) {
-      throw new Skip(
-        `${target.subject} ${field} would be ${total}, more than the branch's limit of ${max}`,
-      );
-    }
 
     let result = await tx.result.findFirst({
       where: {
@@ -292,7 +313,10 @@ export class ScoresApiService {
     }
 
     const rowKey = {
-      result_uuid_subject: { result_uuid: result.uuid, subject: target.subject },
+      result_uuid_subject: {
+        result_uuid: result.uuid,
+        subject: target.subject,
+      },
     };
     let row = await tx.resultAssessments.findUnique({ where: rowKey });
     if (!row) {
@@ -301,12 +325,22 @@ export class ScoresApiService {
         data: { result_uuid: result.uuid, subject: target.subject },
       });
     }
+    const total = Math.max(0, round2(next(Number(row[field]))));
+    if (total > max) {
+      throw new Skip(
+        `${target.subject} ${field} would be ${total}, more than the branch's limit of ${max}`,
+      );
+    }
     const assessment = field === 'assessment' ? total : Number(row.assessment);
     const examination =
       field === 'examination' ? total : Number(row.examination);
     await tx.resultAssessments.update({
       where: rowKey,
-      data: { assessment, examination, overall: round2(assessment + examination) },
+      data: {
+        assessment,
+        examination,
+        overall: round2(assessment + examination),
+      },
     });
     // The report's total is the sum of all its subjects, as elsewhere.
     const overall = await tx.resultAssessments.aggregate({
@@ -372,7 +406,13 @@ export class ScoresApiService {
       try {
         await this.prisma.$transaction(async (tx) => {
           await tx.appScore.delete({ where: { uuid: row.uuid } });
-          await this.applyTotal(tx, row, limits, null);
+          await this.applyScore(
+            tx,
+            row,
+            limits,
+            null,
+            (current) => current - Number(row.score),
+          );
         });
         results.push({ student_uuid: row.student_uuid, status: 'saved' });
       } catch (error) {
