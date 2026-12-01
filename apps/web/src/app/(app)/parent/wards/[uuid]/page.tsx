@@ -142,7 +142,7 @@ function ResultsTab({uuid}: { uuid: string }) {
             {results.map((result) => (
                 <a
                     key={result.uuid}
-                    href={`/report/${result.uuid}`}
+                    href={`/print/report/${result.uuid}`}
                     target='_blank'
                     rel='noreferrer'
                     className='rounded-[10px] border border-border p-5 transition-shadow hover:shadow-[0_4px_30px_rgba(46,45,116,0.1)]'

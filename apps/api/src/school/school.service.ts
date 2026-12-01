@@ -511,18 +511,43 @@ export class SchoolService {
     return { status: 200, success: true, message: 'Website', data: { school } };
   }
 
-  /** Just the brand colours, loaded by every page of the web app. */
+  /**
+   * The school's brand, loaded by every page of the web app (on the server):
+   * its colours, and the name, logo and short description used for the page
+   * title, icon and description. Public even when the website is off.
+   */
   async publicTheme(token: string | undefined) {
     const schoolUuid = await this.schoolByToken(token);
     const school = await this.prisma.school.findUnique({
       where: { uuid: schoolUuid },
-      select: { theme: true },
+      select: {
+        theme: true,
+        name: true,
+        avatar: true,
+        subtext: true,
+        about: true,
+      },
     });
+    // A one-line description: the tagline, else the start of About.
+    const about = (school?.about ?? '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const description =
+      school?.subtext?.trim() ||
+      (about.length > 160 ? `${about.slice(0, 157).trimEnd()}...` : about) ||
+      null;
     return {
       status: 200,
       success: true,
       message: 'Theme',
-      data: { theme: school?.theme ?? null },
+      data: {
+        theme: school?.theme ?? null,
+        logo: school?.avatar ?? null,
+        name: school?.name ?? null,
+        description,
+      },
     };
   }
 

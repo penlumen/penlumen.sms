@@ -475,7 +475,7 @@ export default function ReportsPage() {
                                                 <DropdownMenuContent align='end'>
                                                     <DropdownMenuItem onSelect={() => router.push(`/staff/reports/${report.uuid}`)}>Open report</DropdownMenuItem>
                                                     {report.status === 'APPROVED' && (
-                                                        <DropdownMenuItem onSelect={() => window.open(`/report/${report.uuid}`, '_blank')}>
+                                                        <DropdownMenuItem onSelect={() => window.open(`/print/report/${report.uuid}`, '_blank')}>
                                                             Print report card
                                                         </DropdownMenuItem>
                                                     )}

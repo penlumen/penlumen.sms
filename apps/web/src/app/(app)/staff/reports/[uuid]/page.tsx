@@ -331,7 +331,7 @@ export default function ReportPage() {
                                     <Edit className="h-4 w-4"/> Edit report
                                 </Button>
                                 {result.status === 'APPROVED' ? (
-                                    <Link href={`/report/${reportData.result.uuid}`} target="_blank">
+                                    <Link href={`/print/report/${reportData.result.uuid}`} target="_blank">
                                         <Button className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
                                             <Print className="h-4 w-4"/> Preview report
                                         </Button>
