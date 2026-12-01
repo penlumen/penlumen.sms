@@ -174,13 +174,21 @@
     }
 }
 
-/* Invoices print on a single A4 page without browser margins. */
+/* Invoices and report cards print on A4 without browser margins. */
 @media print {
     @page {
         size: A4;
         margin: 0;
     }
     .invoice-document {
+        height: 297mm;
+        width: 210mm;
+        aspect-ratio: auto;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    /* Report cards: exactly one A4 page, as invoices. */
+    .report-document {
         height: 297mm;
         width: 210mm;
         aspect-ratio: auto;

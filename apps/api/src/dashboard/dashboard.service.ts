@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { compareTerms } from '../common/term-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CacheService } from '../cache/cache.service.js';
 
@@ -160,7 +161,6 @@ export class DashboardService {
 
     const terms = await this.prisma.calendar.findMany({
       where: { branch_uuid: branchUuid },
-      orderBy: [{ open_date: 'desc' }, { created_at: 'desc' }],
       select: {
         uuid: true,
         session: true,
@@ -168,8 +168,10 @@ export class DashboardService {
         status: true,
         open_date: true,
         close_date: true,
+        created_at: true,
       },
     });
+    terms.sort(compareTerms);
     const term =
       (calendarUuid && terms.find((t) => t.uuid === calendarUuid)) ||
       terms.find((t) => t.status === 'ACTIVE') ||
