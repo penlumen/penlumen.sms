@@ -9,6 +9,7 @@ import {isParentSession, useParent} from '@/hooks/parent';
 import type {AffectiveRow, AffectiveScaleItem} from '@/hooks/affective';
 import {useParams} from 'next/navigation';
 import {formatDate} from '@/lib/date';
+import {useBrand} from '@/components/brand';
 
 interface GradingScale {
     grade: string;
@@ -93,10 +94,6 @@ const getGradeAndRemark = (score: number, gradingSystem: GradingScale[]) => {
 };
 
 
-// Fallbacks for a branch or school that hasn't filled in its details yet.
-const ENV_LOGO = process.env.NEXT_PUBLIC_APP_LOGO;
-const ENV_NAME = process.env.NEXT_PUBLIC_APP_FULL_NAME;
-const ENV_ADDRESS = process.env.NEXT_PUBLIC_APP_ADDRESS;
 
 /** "Penlumen Demo School" -> "PDS" (up to three words). */
 const initials = (name: string | undefined) =>
@@ -118,9 +115,11 @@ export default function TraditionalResultSheet() {
 
     const gradingSystem = resultData?.grading_system || DEFAULT_GRADING_SYSTEM;
     const branch = resultData?.branch;
-    const school_logo = branch?.avatar || branch?.school?.avatar || ENV_LOGO;
-    const school_name = branch?.school?.name || ENV_NAME;
-    const school_address = branch?.address || ENV_ADDRESS;
+    // The branch's details, else the school's (School Settings).
+    const brand = useBrand();
+    const school_logo = branch?.avatar || branch?.school?.avatar || brand.logo;
+    const school_name = branch?.school?.name || brand.name;
+    const school_address = branch?.address;
 
     const fetchData = async () => {
         try {

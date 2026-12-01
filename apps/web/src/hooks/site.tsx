@@ -73,7 +73,8 @@ export function SiteProvider({children}: { children: ReactNode }) {
                 fallbackName: FALLBACK_NAME,
             });
         });
-    }, []);
+        // The name comes from the server render and doesn't change.
+    }, [FALLBACK_NAME]);
 
     return <SiteContext.Provider value={state}>{children}</SiteContext.Provider>;
 }
