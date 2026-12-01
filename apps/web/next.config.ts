@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
   // Required for monorepos: without this, file tracing may not correctly
   // walk up to the workspace root to resolve hoisted dependencies.
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // Printable report cards moved to /print/report (next to /print/invoice);
+  // links shared or bookmarked before still work.
+  async redirects() {
+    return [
+      {
+        source: "/report/:uuid",
+        destination: "/print/report/:uuid",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

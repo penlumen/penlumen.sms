@@ -423,7 +423,7 @@ export default function ReportsPage() {
                             {report.status === 'approved' ? (
                               <DropdownMenuItem>
                                 <Link
-                                  href={`/report/${report.student.uuid}`}
+                                  href={`/print/report/${report.student.uuid}`}
                                   target='_blank'
                                 >
                                   Generate Report
