@@ -338,11 +338,49 @@ export class ResultsService {
       result.class_uuid,
       result.assessments,
     );
+    // Class statistics for the term: each subject's highest, lowest and
+    // average total, and the class's average score.
+    const classRows = await this.prisma.resultAssessments.findMany({
+      where: {
+        result: {
+          class_uuid: result.class_uuid,
+          calendar_uuid: result.calendar_uuid,
+        },
+      },
+      select: { subject: true, overall: true, result_uuid: true },
+    });
+    const bySubject = new Map<string, number[]>();
+    const byStudent = new Map<string, number[]>();
+    for (const row of classRows) {
+      const score = Number(row.overall);
+      bySubject.set(row.subject, [
+        ...(bySubject.get(row.subject) ?? []),
+        score,
+      ]);
+      byStudent.set(row.result_uuid, [
+        ...(byStudent.get(row.result_uuid) ?? []),
+        score,
+      ]);
+    }
+    const mean = (values: number[]) =>
+      values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+    const classAverage = round1(mean([...byStudent.values()].map(mean)));
+
     const enrichedAssessments = ordered.map((asm) => {
       const plain = this.toPlainAssessment(asm);
       const total = plain.assessment + plain.examination;
       const { grade, remark } = getGradeInfo(total);
-      return { ...plain, total, grade, remark };
+      const scores = bySubject.get(plain.subject) ?? [total];
+      return {
+        ...plain,
+        total,
+        grade,
+        remark,
+        class_highest: Math.max(...scores),
+        class_lowest: Math.min(...scores),
+        class_average: round1(mean(scores)),
+      };
     });
 
     const average =
@@ -363,6 +401,7 @@ export class ResultsService {
           total_scores: result.overall,
           total_students: totalStudents,
           average: average.toFixed(1),
+          class_average: classAverage,
         },
         affective: await this.affectiveRows(
           result.uuid,
