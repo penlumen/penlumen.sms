@@ -84,6 +84,9 @@ export class ScoresApiService {
     const app = await this.app(authorization);
     const sourceId = text(body?.source_id, 'source_id')!;
     const subject = text(body?.subject, 'subject')!;
+    // The subject's id in Penlumen School, when the app knows it: matches
+    // even after the subject is renamed. Without it, the name must match.
+    const subjectUuid = text(body?.subject_uuid, 'subject_uuid', 64, false);
     const title = text(body?.title, 'title', 200, false);
     const calendarUuid = text(body?.calendar_uuid, 'calendar_uuid', 64, false);
     const component = COMPONENTS[String(body?.component ?? '').toLowerCase()];
@@ -126,6 +129,7 @@ export class ScoresApiService {
         await this.recordOne(app, entry, {
           sourceId,
           subject,
+          subjectUuid,
           title,
           calendarUuid,
           component,
@@ -146,6 +150,7 @@ export class ScoresApiService {
     input: {
       sourceId: string;
       subject: string;
+      subjectUuid: string | null;
       title: string | null;
       calendarUuid: string | null;
       component: ScoreComponent;
@@ -171,7 +176,7 @@ export class ScoresApiService {
           select: {
             uuid: true,
             name: true,
-            subjects: { select: { name: true } },
+            subjects: { select: { uuid: true, name: true } },
           },
         },
       },
@@ -179,7 +184,13 @@ export class ScoresApiService {
     if (!student || app.disabled_branch_uuids.includes(student.branch_uuid)) {
       return skip('Student not found');
     }
-    if (!student.class.subjects.some((s) => s.name === input.subject)) {
+    // The subject by its id, then by name (a student who moved class, or an
+    // app that sends only names). Its current name goes on the report.
+    const subject =
+      (input.subjectUuid &&
+        student.class.subjects.find((s) => s.uuid === input.subjectUuid)) ||
+      student.class.subjects.find((s) => s.name === input.subject);
+    if (!subject) {
       return skip(`${input.subject} isn't a subject in ${student.class.name}`);
     }
 
@@ -206,7 +217,7 @@ export class ScoresApiService {
     const target: Target = {
       student_uuid: student.uuid,
       calendar_uuid: calendar.uuid,
-      subject: input.subject,
+      subject: subject.name,
       component: input.component,
     };
     try {
