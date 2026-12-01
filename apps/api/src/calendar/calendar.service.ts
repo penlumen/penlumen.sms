@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CalendarStatus } from '@prisma/client';
+import { sortTerms } from '../common/term-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { DecodedUser } from '../common/types/auth.js';
@@ -49,10 +50,12 @@ export class CalendarService {
       });
     }
 
-    const calendars = await this.prisma.calendar.findMany({
-      where: { branch_uuid: branchUuid },
-      orderBy: { created_at: 'desc' },
-    });
+    // Newest session first, then Third, Second, First term.
+    const calendars = sortTerms(
+      await this.prisma.calendar.findMany({
+        where: { branch_uuid: branchUuid },
+      }),
+    );
 
     return {
       status: 200,

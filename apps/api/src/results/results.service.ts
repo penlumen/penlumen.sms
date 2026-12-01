@@ -6,6 +6,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { sortTerms } from '../common/term-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { readScores, scoreLimits } from '../common/score-limits.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -187,11 +188,19 @@ export class ResultsService {
         where: { ...where, status: undefined },
         _count: { _all: true },
       }),
-      this.prisma.calendar.findMany({
-        where: { branch_uuid: branchUuid },
-        select: { uuid: true, session: true, term: true, status: true },
-        orderBy: { created_at: 'desc' },
-      }),
+      this.prisma.calendar
+        .findMany({
+          where: { branch_uuid: branchUuid },
+          select: {
+            uuid: true,
+            session: true,
+            term: true,
+            status: true,
+            open_date: true,
+            created_at: true,
+          },
+        })
+        .then(sortTerms),
     ]);
 
     return {

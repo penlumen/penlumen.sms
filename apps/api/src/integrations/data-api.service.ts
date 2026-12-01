@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { sortTerms } from '../common/term-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DATA_SCOPE, OidcService, oauthError } from './oidc.service.js';
 
@@ -177,12 +178,12 @@ export class DataApiService {
   /** Terms (sessions) of the app's branches; status ACTIVE is the current one. */
   async terms(authorization: string | undefined, query: Record<string, any>) {
     const { branchUuids } = await this.context(authorization);
-    const data = await this.prisma.calendar.findMany({
+    const rows = await this.prisma.calendar.findMany({
       where: {
         branch_uuid: { in: this.branchFilter(branchUuids, query.branch_uuid) },
       },
-      orderBy: [{ open_date: 'desc' }, { created_at: 'desc' }],
       select: {
+        created_at: true,
         uuid: true,
         branch_uuid: true,
         session: true,
@@ -192,6 +193,10 @@ export class DataApiService {
         status: true,
       },
     });
+    // Newest session first, then Third, Second, First term.
+    const data = sortTerms(rows).map(
+      ({ created_at: _created, ...term }) => term,
+    );
     return { data };
   }
 
