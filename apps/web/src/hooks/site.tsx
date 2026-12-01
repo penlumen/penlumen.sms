@@ -1,5 +1,6 @@
 'use client';
 
+import {useBrand} from '@/components/brand';
 import {createContext, type ReactNode, useContext, useEffect, useState} from 'react';
 import {axiosInstance} from '@/lib/axios';
 import type {ContentItem, Facility, GalleryImage} from '@/hooks/school';
@@ -52,12 +53,12 @@ interface SiteState {
     fallbackName: string;
 }
 
-const FALLBACK_NAME = process.env.NEXT_PUBLIC_APP_FULL_NAME || 'Our School';
-
-const SiteContext = createContext<SiteState>({site: null, events: [], loading: true, fallbackName: FALLBACK_NAME});
+const SiteContext = createContext<SiteState>({site: null, events: [], loading: true, fallbackName: 'Our School'});
 
 /** Loads the public website content once for the whole guest layout. */
 export function SiteProvider({children}: { children: ReactNode }) {
+    // Until (or if) the website content loads: the school's name from its settings.
+    const {name: FALLBACK_NAME} = useBrand();
     const [state, setState] = useState<SiteState>({site: null, events: [], loading: true, fallbackName: FALLBACK_NAME});
 
     useEffect(() => {

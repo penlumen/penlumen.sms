@@ -1,5 +1,6 @@
 'use client';
 
+import {SchoolLogo, useBrand} from '@/components/brand';
 import Link from 'next/link';
 
 import {Button} from '@/components/ui/button';
@@ -7,10 +8,9 @@ import {Button} from '@/components/ui/button';
 import {motion} from 'framer-motion';
 import {ArrowLeft} from 'lucide-react';
 
-const APP_SLUG = process.env.NEXT_PUBLIC_APP_SLUG_NAME || 'School';
-const APP_LOGO = process.env.NEXT_PUBLIC_APP_LOGO || '/placeholder.svg';
 
 export default function NotFoundPage() {
+    const {name} = useBrand();
     return (
         <div className='flex min-h-screen flex-col items-center justify-center bg-muted p-4'>
             <motion.div
@@ -21,18 +21,9 @@ export default function NotFoundPage() {
             >
                 <Link href="/" className="grid justify-center items-center gap-3">
                     <div className="w-12 h-12 relative">
-                        <img
-                            src={APP_LOGO}
-                            alt={`${APP_SLUG} Logo`}
-                            width={48}
-                            height={48}
-                            className="w-full h-full object-contain"
-                            onError={(e) => {
-                                e.currentTarget.src = "/placeholder.svg"
-                            }}
-                        />
+                        <SchoolLogo className="h-12 w-12 text-sm"/>
                     </div>
-                    <span className="hidden md:inline text-lg font-bold text-primary">{APP_SLUG}</span>
+                    <span className="hidden md:inline text-lg font-bold text-primary">{name}</span>
                 </Link>
 
                 <motion.h1

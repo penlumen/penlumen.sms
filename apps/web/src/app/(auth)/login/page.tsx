@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
+import {SchoolLogo} from '@/components/brand';
 import Cookies from 'js-cookie';
 import Link from 'next/link';
 import {Eye, EyeOff} from 'lucide-react';
@@ -17,8 +18,6 @@ import {useAuth} from '@/hooks/auth';
 import {useBranch} from '@/hooks/branch';
 import {homeFor, useStudentPortal} from '@/hooks/student-portal';
 
-const APP_SLUG = process.env.NEXT_PUBLIC_APP_SLUG_NAME || 'Penlumen';
-const APP_LOGO = process.env.NEXT_PUBLIC_APP_LOGO || '/placeholder.svg';
 
 type LoginTab = 'student' | 'staff' | 'parent';
 
@@ -136,17 +135,7 @@ export default function LoginPage() {
                 <Card className='w-full shadow-lg'>
                     <CardHeader className='items-center space-y-4 pb-2 text-center'>
                         <Link href='/' className='flex justify-center items-center gap-2'>
-                            <img
-                                src={APP_LOGO}
-                                alt={`${APP_SLUG} Logo`}
-                                width={28}
-                                height={28}
-                                className='h-7 w-7 object-contain rounded-full'
-                                onError={(e) => {
-                                    e.currentTarget.src = '/placeholder.svg';
-                                }}
-                            />
-                            {/* <span className='text-xl font-bold text-primary'>{APP_SLUG}</span> */}
+                            <SchoolLogo className='h-7 w-7' rounded/>
                         </Link>
                         <h1 className='text-lg font-semibold'>Log in</h1>
 

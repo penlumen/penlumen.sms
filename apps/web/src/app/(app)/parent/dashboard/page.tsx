@@ -1,5 +1,6 @@
 'use client';
 
+import {useBrand} from '@/components/brand';
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
@@ -20,9 +21,9 @@ interface Overview {
     events: SiteEvent[];
 }
 
-const SCHOOL_NAME = process.env.NEXT_PUBLIC_APP_FULL_NAME || 'School';
 
 export default function ParentHomePage() {
+    const {name: SCHOOL_NAME} = useBrand();
     const {overview} = useParent();
     const [data, setData] = useState<Overview | null>(null);
     const [name, setName] = useState('');

@@ -1,5 +1,6 @@
 'use client';
 
+import {useBrand} from '@/components/brand';
 import {useEffect, useState} from 'react';
 
 import {type TermDates, useParent} from '@/hooks/parent';
@@ -10,12 +11,12 @@ import {BillingHeader} from '@/components/app/billing-ui';
 import {EventCard} from '@/components/guest/site-ui';
 import {formatWeekdayDate} from '@/lib/date';
 
-const SCHOOL_NAME = process.env.NEXT_PUBLIC_APP_FULL_NAME || 'School';
 
 const formatDate = (value: string | null) =>
     formatWeekdayDate(value);
 
 export default function ParentCalendarPage() {
+    const {name: SCHOOL_NAME} = useBrand();
     const {calendar} = useParent();
     const [data, setData] = useState<{ events: SiteEvent[]; terms: TermDates[] } | null>(null);
 

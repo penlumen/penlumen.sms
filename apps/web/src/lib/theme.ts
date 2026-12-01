@@ -103,21 +103,45 @@ export function applyTheme(theme: SchoolTheme | null) {
     if (style) style.textContent = themeCss(theme);
 }
 
-/** Loads the theme on the server so pages render in the school's colours. */
-export async function fetchTheme(): Promise<SchoolTheme | null> {
+/** The school's brand: its colours, and the name, logo and description for page titles and icons. */
+export interface SchoolBrand {
+    theme: SchoolTheme | null;
+    name: string | null;
+    logo: string | null;
+    description: string | null;
+}
+
+const NO_BRAND: SchoolBrand = {theme: null, name: null, logo: null, description: null};
+
+/**
+ * Loads the school's brand on the server (from School Settings), so pages
+ * render in its colours, under its name and logo. Cached for a minute; the
+ * theme and layout share one request.
+ */
+export async function fetchBrand(): Promise<SchoolBrand> {
     const api = process.env.NEXT_PUBLIC_API_URL;
     const token = process.env.NEXT_PUBLIC_SCHOOL_TOKEN;
-    if (!api || !token) return null;
+    if (!api || !token) return NO_BRAND;
     try {
         const response = await fetch(`${api}/api/v1/public/theme`, {
             headers: {'x-school-token': token, Accept: 'application/json'},
             next: {revalidate: 60, tags: [THEME_CACHE_TAG]},
             signal: AbortSignal.timeout(3000),
         });
-        if (!response.ok) return null;
-        const body = await response.json();
-        return body?.data?.theme ?? null;
+        if (!response.ok) return NO_BRAND;
+        const data = (await response.json())?.data ?? {};
+        return {
+            theme: data.theme ?? null,
+            name: data.name ?? null,
+            logo: data.logo ?? null,
+            description: data.description ?? null,
+        };
     } catch {
-        return null;
+        return NO_BRAND;
     }
+}
+
+/** Loads the theme on the server so pages render in the school's colours. */
+export async function fetchTheme(): Promise<SchoolTheme | null> {
+    return (await fetchBrand()).theme;
 }
