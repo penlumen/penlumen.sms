@@ -21,9 +21,11 @@ interface PresenceEntry {
 
 /**
  * One room per result_uuid. Everyone viewing the same report card joins the
- * same room; field-level edits are rebroadcast to everyone else in that room
- * as they happen (live sync), and a presence list is kept per room so the UI
- * can show who else is currently on the page.
+ * same room, and a presence list is kept per room so the UI can show who
+ * else is on the page. While someone edits, the others are told who is
+ * editing which field, but never the unsaved values: those stay on the
+ * editor's screen until they save (and are dropped if they cancel). A save
+ * tells the room, and everyone else loads the saved report.
  */
 @WebSocketGateway({
   namespace: 'reports',
@@ -104,10 +106,10 @@ export class ReportGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   /**
-   * A field on the report changed (an assessment score, or a remark).
-   * Rebroadcast to everyone else in the room so their view updates live,
-   * instead of waiting for a save + refetch — this is what prevents two
-   * people's concurrent edits from silently overwriting each other.
+   * Someone is changing a field (an assessment score, a rating or a
+   * remark) and hasn't saved. The others are told who and which field, so
+   * they know not to edit the same thing; the value isn't passed on, as it
+   * isn't the report until it's saved.
    */
   @SubscribeMessage('field-change')
   handleFieldChange(
@@ -115,27 +117,38 @@ export class ReportGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody()
     body: {
       result_uuid: string;
-      field: string; // e.g. "assessment:<uuid>:examination" or "teacher_remark"
-      value: string | number;
+      field: string; // e.g. "assessment:<uuid>:examination" or "remark:teacher_remark"
     },
   ) {
     const room = this.roomName(body.result_uuid);
     const sender = this.presence.get(room)?.get(client.id);
-    client.to(room).emit('field-changed', {
+    client.to(room).emit('field-editing', {
       field: body.field,
-      value: body.value,
-      by: sender ? { uuid: sender.uuid, name: sender.name } : null,
+      by: sender ? { uuid: sender.uuid, name: sender.name, socketId: client.id } : null,
     });
   }
 
-  /** Tells the room a save just happened, so everyone refetches the canonical state. */
+  /** Someone stopped editing without saving: their unsaved changes are gone. */
+  @SubscribeMessage('editing-stopped')
+  handleEditingStopped(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { result_uuid: string },
+  ) {
+    const room = this.roomName(body.result_uuid);
+    client.to(room).emit('editing-stopped', { socketId: client.id });
+  }
+
+  /** Tells the room a save just happened, so everyone loads the saved report. */
   @SubscribeMessage('saved')
   handleSaved(
     @ConnectedSocket() client: Socket,
     @MessageBody() body: { result_uuid: string },
   ) {
     const room = this.roomName(body.result_uuid);
-    client.to(room).emit('report-saved');
+    const sender = this.presence.get(room)?.get(client.id);
+    client.to(room).emit('report-saved', {
+      by: sender ? { uuid: sender.uuid, name: sender.name, socketId: client.id } : null,
+    });
   }
 
   private broadcastPresence(room: string) {
