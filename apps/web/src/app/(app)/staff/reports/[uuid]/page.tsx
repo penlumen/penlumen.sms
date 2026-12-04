@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback, useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import Cookies from 'js-cookie';
 import {ArrowLeft, Clock, Edit, Printer as Print, Save, Users, X} from 'lucide-react';
 import {Badge} from '@/components/ui/badge';
@@ -17,7 +17,7 @@ import Link from 'next/link';
 import {toast} from 'sonner';
 import {useResult} from '@/hooks/result';
 import type {AffectiveRow, AffectiveScaleItem} from '@/hooks/affective';
-import {useReportSocket} from '@/hooks/report-socket';
+import {type Editor, type FieldEditingEvent, useReportSocket} from '@/hooks/report-socket';
 import {useParams, useRouter} from 'next/navigation';
 import LoadingPage from '@/components/loading-page';
 import {formatDate} from '@/lib/date';
@@ -139,36 +139,75 @@ export default function ReportPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // --- Live sync: apply a field change that arrived from someone else's socket ---
-    const handleRemoteFieldChange = useCallback(
-        (event: { field: string; value: string | number }) => {
-            if (event.field.startsWith('assessment:')) {
-                const [, assessmentUuid, key] = event.field.split(':');
-                setAssessments((prev) =>
-                    prev.map((item) => {
-                        if (item.uuid !== assessmentUuid) return item;
-                        const updated = {...item, [key]: Number(event.value)};
-                        updated.overall = updated.assessment + updated.examination;
-                        return updated;
-                    }),
-                );
-            } else if (event.field.startsWith('affective:')) {
-                const traitUuid = event.field.split(':')[1];
-                const rating = event.value === '' ? null : Number(event.value);
-                setAffective((prev) => prev.map((row) => (row.trait_uuid === traitUuid ? {...row, rating} : row)));
-            } else if (event.field === 'remark:teacher_remark' || event.field === 'remark:head_teacher_remark') {
-                const key = event.field.split(':')[1] as 'teacher_remark' | 'head_teacher_remark';
-                setReportData((prev) => (prev ? {...prev, result: {...prev.result, [key]: event.value}} : prev));
-            }
-        },
-        [],
-    );
+    // --- Others on this report ---
+    // Someone else's unsaved changes stay on their screen: here we only show
+    // who is editing which field, and load the report again once they save.
+    // (Before, their typing was copied in here, so marks they never saved, or
+    // cancelled, still showed as if they were the report's.)
+    const [editors, setEditors] = useState<Record<string, { name: string; fields: string[] }>>({});
+    const isEditingRef = useRef(false);
+    useEffect(() => {
+        isEditingRef.current = isEditing;
+    }, [isEditing]);
 
-    const {presence, emitFieldChange, emitSaved} = useReportSocket({
+    const forgetEditor = (socketId: string) =>
+        setEditors((prev) => {
+            if (!prev[socketId]) return prev;
+            const next = {...prev};
+            delete next[socketId];
+            return next;
+        });
+
+    const {presence, emitFieldChange, emitEditingStopped, emitSaved} = useReportSocket({
         resultUuid: uuid as string,
-        onFieldChanged: handleRemoteFieldChange,
-        onReportSaved: fetchData,
+        onFieldEditing: ({field, by}: FieldEditingEvent) => {
+            if (!by) return;
+            setEditors((prev) => {
+                const fields = prev[by.socketId]?.fields || [];
+                return {
+                    ...prev,
+                    [by.socketId]: {name: by.name, fields: fields.includes(field) ? fields : [...fields, field]},
+                };
+            });
+        },
+        onEditingStopped: forgetEditor,
+        onReportSaved: (by: Editor | null) => {
+            if (by) forgetEditor(by.socketId);
+            const who = by?.name || 'Someone';
+            if (!isEditingRef.current) {
+                fetchData();
+                toast.info(`${who} saved changes to this report.`);
+                return;
+            }
+            // Mid-edit: keep this person's unsaved changes, but say so.
+            toast.warning(`${who} saved this report while you were editing.`, {
+                description: 'Saving now would replace their changes with yours. Load theirs to start again from the saved report.',
+                duration: 15000,
+                action: {label: 'Load saved report', onClick: () => discardChanges()},
+            });
+        },
     });
+
+    // People who leave the page take their unsaved changes with them.
+    useEffect(() => {
+        const here = new Set(presence.map((m) => m.socketId));
+        setEditors((prev) => {
+            const kept = Object.fromEntries(Object.entries(prev).filter(([id]) => here.has(id)));
+            return Object.keys(kept).length === Object.keys(prev).length ? prev : kept;
+        });
+    }, [presence]);
+
+    /** Who else is changing this field, if anyone (for a hint on it). */
+    const editingBy = (field: string) =>
+        Object.values(editors).filter((e) => e.fields.includes(field)).map((e) => e.name).join(', ');
+    const othersEditing = Object.values(editors).map((e) => e.name);
+
+    /** Cancel: drop the unsaved changes and show the saved report again. */
+    const discardChanges = () => {
+        setIsEditing(false);
+        emitEditingStopped();
+        fetchData();
+    };
 
     // --- Helpers ---
     const readableDate = (dateString: string) => {
@@ -204,7 +243,7 @@ export default function ReportPage() {
         const current = affective.find((row) => row.trait_uuid === traitUuid)?.rating ?? null;
         const next = current === rating ? null : rating;
         setAffective((prev) => prev.map((row) => (row.trait_uuid === traitUuid ? {...row, rating: next} : row)));
-        emitFieldChange(`affective:${traitUuid}`, next ?? '');
+        emitFieldChange(`affective:${traitUuid}`);
     };
 
     const limits: Record<ScoreField, number> = {
@@ -223,7 +262,7 @@ export default function ReportPage() {
             }
             return item;
         }));
-        emitFieldChange(`assessment:${assessmentUuid}:${field}`, value);
+        emitFieldChange(`assessment:${assessmentUuid}:${field}`);
     };
 
     const updateRemark = (field: 'teacher_remark' | 'head_teacher_remark', value: string) => {
@@ -231,7 +270,7 @@ export default function ReportPage() {
             ...prev,
             result: {...prev.result, [field]: value}
         } : null);
-        emitFieldChange(`remark:${field}`, value);
+        emitFieldChange(`remark:${field}`);
     };
 
     const handleSave = async () => {
@@ -354,7 +393,7 @@ export default function ReportPage() {
                             </>
                         ) : (
                             <>
-                                <Button variant="ghost" onClick={() => setIsEditing(false)}
+                                <Button variant="ghost" onClick={discardChanges}
                                         className="bg-red-200 text-red-600 hover:text-red-700 hover:bg-red-100">
                                     <X className="h-4 w-4 mr-1"/> Cancel
                                 </Button>
@@ -367,6 +406,18 @@ export default function ReportPage() {
                     </div>
                 </div>
             </div>
+
+            {othersEditing.length > 0 && (
+                <div role="status"
+                     className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <Edit className="mt-0.5 h-4 w-4 shrink-0"/>
+                    <p>
+                        <span className="font-semibold">{othersEditing.join(', ')}</span>{' '}
+                        {othersEditing.length === 1 ? 'is' : 'are'} editing this report. Their changes show here
+                        once they save{isEditing ? '; avoid changing the same fields, or one of you will overwrite the other' : ''}.
+                    </p>
+                </div>
+            )}
 
             {/* TOP STATS */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -446,7 +497,11 @@ export default function ReportPage() {
                                                     step="any"
                                                     aria-label={`${FIELD_LABELS[field]} for ${a.subject}, out of ${limits[field]}`}
                                                     aria-invalid={overLimit(a, field)}
-                                                    title={overLimit(a, field) ? `From 0 to ${limits[field]}` : undefined}
+                                                    title={overLimit(a, field)
+                                                        ? `From 0 to ${limits[field]}`
+                                                        : editingBy(`assessment:${a.uuid}:${field}`)
+                                                            ? `${editingBy(`assessment:${a.uuid}:${field}`)} is changing this`
+                                                            : undefined}
                                                     value={a[field]}
                                                     // Typing replaces the score (the 0 is selected), and a
                                                     // leading 0 is dropped, so "9" never becomes "09".
@@ -457,7 +512,9 @@ export default function ReportPage() {
                                                         updateAssessment(a.uuid, field, Number(e.target.value));
                                                     }}
                                                     className={`w-20 mx-auto text-center h-8 focus:ring-emerald-500 ${
-                                                        overLimit(a, field) ? 'border-destructive text-destructive focus-visible:ring-destructive' : ''
+                                                        overLimit(a, field)
+                                                            ? 'border-destructive text-destructive focus-visible:ring-destructive'
+                                                            : editingBy(`assessment:${a.uuid}:${field}`) ? 'border-amber-400 bg-amber-50' : ''
                                                     }`}
                                                 />
                                             ) : (
