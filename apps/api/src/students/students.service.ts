@@ -20,6 +20,10 @@ import { Position } from '@prisma/client';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+
+/** What a student's parent account never sends to the browser. */
+export const PARENT_OMIT = { password: true, face_descriptor: true } as const;
+
 @Injectable()
 export class StudentsService {
   constructor(
@@ -92,7 +96,8 @@ export class StudentsService {
     if (decoded.position === 'ADMINISTRATIVE') {
       students = await this.prisma.student.findMany({
         where: { branch_uuid: branchUuid },
-        include: { parent: true, class: true },
+        // The parent's account without its password hash or face data.
+        include: { parent: { omit: PARENT_OMIT }, class: true },
         orderBy: { class: { name: 'asc' } },
       });
     } else if (decoded.position === 'ACADEMIC') {
@@ -101,7 +106,8 @@ export class StudentsService {
           branch_uuid: branchUuid,
           class: { teacher_uuid: decoded.uuid },
         },
-        include: { parent: true, class: true },
+        // The parent's account without its password hash or face data.
+        include: { parent: { omit: PARENT_OMIT }, class: true },
         orderBy: { class: { name: 'asc' } },
       });
     }

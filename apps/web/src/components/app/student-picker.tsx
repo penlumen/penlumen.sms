@@ -6,8 +6,8 @@ import {Check, ChevronDown, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import type {StudentRecord} from '@/components/app/student-form-sheet';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 const ALL = 'all';
 
@@ -67,15 +67,15 @@ export function StudentPicker({
                 <PopoverContent align='start' className='w-[var(--radix-popover-trigger-width)] space-y-2 p-2'>
                     <div className='grid grid-cols-[1fr_auto] gap-2'>
                         <Input placeholder='Search name or reg. no.' value={query} onChange={(e) => setQuery(e.target.value)}/>
-                        <Select value={classUuid} onValueChange={setClassUuid}>
-                            <SelectTrigger className='w-32' aria-label='Filter by class'>
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={ALL}>All classes</SelectItem>
-                                {classes.map((c) => <SelectItem key={c.uuid} value={c.uuid}>{c.name}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                            className='w-36'
+                            value={classUuid}
+                            onValueChange={setClassUuid}
+                            searchPlaceholder='Search classes'
+                            emptyText='No class matches.'
+                            aria-label='Filter by class'
+                            options={[{value: ALL, label: 'All classes'}, ...classes.map((c) => ({value: c.uuid, label: c.name}))]}
+                        />
                     </div>
                     <button
                         type='button'

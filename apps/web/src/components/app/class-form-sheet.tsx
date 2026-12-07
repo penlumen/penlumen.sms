@@ -11,18 +11,12 @@ import { Label } from '@/components/ui/label';
 import { TagMultiSelect } from '@/components/app/tag-multi-select';
 import { RecordStatusField } from '@/components/app/record-status-field';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 export interface ClassRecord {
   uuid: string;
@@ -152,23 +146,17 @@ export function ClassFormSheet({
 
           <div className='space-y-2'>
             <Label>Class teacher</Label>
-            <Select
+            <SearchableSelect
               value={formData.teacher_uuid}
               onValueChange={(value) =>
                 setFormData({ ...formData, teacher_uuid: value })
               }
-            >
-              <SelectTrigger className='w-full'>
-                <SelectValue placeholder='Select teacher' />
-              </SelectTrigger>
-              <SelectContent>
-                {teachers.map((teacher) => (
-                  <SelectItem key={teacher.uuid} value={teacher.uuid}>
-                    {teacher.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder='Select teacher'
+              searchPlaceholder='Search staff'
+              emptyText='No staff match.'
+              aria-label='Class teacher'
+              options={teachers.map((teacher) => ({ value: teacher.uuid, label: teacher.name }))}
+            />
           </div>
 
           <TagMultiSelect

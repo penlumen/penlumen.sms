@@ -2,21 +2,33 @@
 
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import {KeyRound} from 'lucide-react';
+import {FileText, KeyRound} from 'lucide-react';
 
 import {useStudent} from '@/hooks/student';
 import {useClass} from '@/hooks/class';
 import {useStudentPortal} from '@/hooks/student-portal';
+import {useResult} from '@/hooks/result';
+import {useCalendar} from '@/hooks/calendar';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
-type Action = 'status' | 'class' | 'pin';
-const ACTIONS: Record<Action, string> = {status: 'Change status', class: 'Change class', pin: 'Set PIN'};
+type Action = 'status' | 'class' | 'pin' | 'reports';
+const ACTIONS: Record<Action, string> = {
+    status: 'Change status',
+    class: 'Change class',
+    pin: 'Set PIN',
+    reports: 'Generate reports',
+};
+
+type Term = { uuid: string; session: string; term: string | null; status: string };
+const termLabel = (t: Term) => `${t.session} - ${t.term ?? ''}${t.status === 'ACTIVE' ? ' (Active)' : ''}`;
 
 /**
- * Bulk actions for the students picked on the Students page: change their
- * status or class, or give them all the same portal PIN.
+ * Bulk actions for the students picked in a students table (the Students
+ * page, and a class's Students tab): change their status or class, give
+ * them all the same portal PIN, or generate their reports for a term.
  */
 export function StudentBulkBar({
     selected,
@@ -30,6 +42,10 @@ export function StudentBulkBar({
     const {bulkUpdate} = useStudent();
     const {index: classIndex} = useClass();
     const {setPins} = useStudentPortal();
+    const {bulkCreate} = useResult();
+    const {index: indexTerms} = useCalendar();
+    const [terms, setTerms] = useState<Term[]>([]);
+    const [term, setTerm] = useState('');
     const [action, setAction] = useState<Action>('status');
     const [status, setStatus] = useState('active');
     const [classUuid, setClassUuid] = useState('');
@@ -41,12 +57,23 @@ export function StudentBulkBar({
         classIndex()
             .then((r: any) => r.success && setClasses(r.data.classes || []))
             .catch(() => undefined);
+        indexTerms()
+            .then((r: any) => {
+                if (!r.success) return;
+                const list: Term[] = r.data.calendars || [];
+                setTerms(list);
+                setTerm((current) => current || list.find((t) => t.status === 'ACTIVE')?.uuid || '');
+            })
+            .catch(() => undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const count = selected.length;
     const ready =
-        action === 'status' ? !!status : action === 'class' ? !!classUuid : /^\d{6}$/.test(pin);
+        action === 'status' ? !!status
+            : action === 'class' ? !!classUuid
+                : action === 'reports' ? !!term
+                    : /^\d{6}$/.test(pin);
 
     const apply = async () => {
         if (!ready) return;
@@ -55,9 +82,12 @@ export function StudentBulkBar({
             const response =
                 action === 'pin'
                     ? await setPins(selected, pin)
-                    : await bulkUpdate(selected, action === 'status' ? {status} : {class_uuid: classUuid});
+                    : action === 'reports'
+                        ? await bulkCreate(selected, term)
+                        : await bulkUpdate(selected, action === 'status' ? {status} : {class_uuid: classUuid});
             if (response.success) {
-                toast.success(response.message);
+                if (action === 'reports' && response.data?.failed?.length) toast.warning(response.message);
+                else toast.success(response.message);
                 if (action === 'pin') setPin('');
                 onDone();
             } else {
@@ -96,18 +126,16 @@ export function StudentBulkBar({
                 </Select>
             )}
             {action === 'class' && (
-                <Select value={classUuid} onValueChange={(value) => value && setClassUuid(value)}>
-                    <SelectTrigger className='h-8 w-40' aria-label='New class'>
-                        <SelectValue placeholder='Choose a class'>
-                            {classes.find((c) => c.uuid === classUuid)?.name}
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {classes.map((c) => (
-                            <SelectItem key={c.uuid} value={c.uuid}>{c.name}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <SearchableSelect
+                    className='h-8 w-44'
+                    value={classUuid}
+                    onValueChange={setClassUuid}
+                    placeholder='Choose a class'
+                    searchPlaceholder='Search classes'
+                    emptyText='No class matches.'
+                    aria-label='New class'
+                    options={classes.map((c) => ({value: c.uuid, label: c.name}))}
+                />
             )}
             {action === 'pin' && (
                 <div className='relative'>
@@ -124,12 +152,31 @@ export function StudentBulkBar({
                 </div>
             )}
 
+            {action === 'reports' && (
+                <Select value={term} onValueChange={(value) => value && setTerm(value)}>
+                    <SelectTrigger className='h-8 w-56' aria-label='Term to generate reports for'>
+                        <SelectValue placeholder='Choose a term'>
+                            {terms.find((t) => t.uuid === term) ? termLabel(terms.find((t) => t.uuid === term) as Term) : undefined}
+                        </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {terms.map((t) => (
+                            <SelectItem key={t.uuid} value={t.uuid}>{termLabel(t)}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+
             <Button size='sm' disabled={busy || !ready} onClick={apply}>
-                {busy ? 'Applying...' : `Apply to ${count}`}
+                {action === 'reports' && <FileText className='h-4 w-4'/>}
+                {busy ? 'Applying...' : action === 'reports' ? `Generate ${count === 1 ? 'report' : 'reports'}` : `Apply to ${count}`}
             </Button>
             <Button size='sm' variant='ghost' disabled={busy} onClick={onClear}>
                 Clear
             </Button>
+            {action === 'reports' && (
+                <span className='text-xs text-muted-foreground'>Existing reports for the term are refreshed, not duplicated.</span>
+            )}
             {action === 'pin' && (
                 <span className='text-xs text-muted-foreground'>
                     Every selected student gets this PIN; their old PINs stop working.

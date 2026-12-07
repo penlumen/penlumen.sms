@@ -3,16 +3,10 @@
 import {useEffect, useState} from 'react';
 import {useParams, useRouter} from 'next/navigation';
 import {toast} from 'sonner';
-import {ArrowDown, ArrowLeft, ArrowUp, Eye, FileText, GripVertical, MoreVertical, Plus, Search} from 'lucide-react';
+import {ArrowDown, ArrowLeft, ArrowUp, GripVertical, MoreVertical, Plus, Search} from 'lucide-react';
 
 import {useClass} from '@/hooks/class';
 import {useSubject} from '@/hooks/subject';
-import {useResult} from '@/hooks/result';
-import {useCalendar} from '@/hooks/calendar';
-import {Checkbox} from '@/components/ui/checkbox';
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
-import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
-import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Card, CardContent} from '@/components/ui/card';
@@ -40,8 +34,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import LoadingPage from '@/components/loading-page';
-import {StudentFormSheet, type StudentRecord} from '@/components/app/student-form-sheet';
-import {StudentDetailSheet} from '@/components/app/student-detail-sheet';
+import type {StudentRecord} from '@/components/app/student-form-sheet';
+import {StudentsPanel} from '@/components/app/students-panel';
 import {SubjectFormSheet, type SubjectRecord} from '@/components/app/subject-form-sheet';
 import {ClassAttendanceTab} from '@/components/app/class-attendance-tab';
 import {cn} from '@/lib/utils';
@@ -59,29 +53,8 @@ export default function ClassDetailPage() {
     const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
     const [dragging, setDragging] = useState<string | null>(null);
     const [savingOrder, setSavingOrder] = useState(false);
-    const [studentSearch, setStudentSearch] = useState('');
-    // Students picked for generating reports in one go.
-    const [picked, setPicked] = useState<Set<string>>(new Set());
-    const [terms, setTerms] = useState<{ uuid: string; session: string; term: string | null; status: string }[]>([]);
-    const [reportTerm, setReportTerm] = useState('');
-    const [generating, setGenerating] = useState(false);
-    const {bulkCreate} = useResult();
-    const {index: indexTerms} = useCalendar();
-
-    useEffect(() => {
-        indexTerms().then((r) => {
-            if (!r.success) return;
-            const list = r.data.calendars || [];
-            setTerms(list);
-            setReportTerm((current) => current || list.find((c: { status: string }) => c.status === 'ACTIVE')?.uuid || '');
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
     const [subjectSearch, setSubjectSearch] = useState('');
 
-    const [studentFormOpen, setStudentFormOpen] = useState(false);
-    const [activeStudent, setActiveStudent] = useState<StudentRecord | null>(null);
-    const [studentDetailOpen, setStudentDetailOpen] = useState(false);
     const [subjectFormOpen, setSubjectFormOpen] = useState(false);
     const [activeSubject, setActiveSubject] = useState<SubjectRecord | null>(null);
     const [pendingDeleteSubject, setPendingDeleteSubject] = useState<SubjectRecord | null>(null);
@@ -132,44 +105,6 @@ export default function ClassDetailPage() {
     }
 
     const students: StudentRecord[] = classData.students || [];
-    const filteredStudents = students.filter((s) =>
-        !studentSearch || s.name.toLowerCase().includes(studentSearch.toLowerCase())
-    );
-    const allShownPicked = filteredStudents.length > 0 && filteredStudents.every((s) => picked.has(s.uuid));
-    const togglePicked = (uuid: string, on: boolean) =>
-        setPicked((current) => {
-            const next = new Set(current);
-            if (on) next.add(uuid);
-            else next.delete(uuid);
-            return next;
-        });
-    const toggleAllShown = (on: boolean) =>
-        setPicked((current) => {
-            const next = new Set(current);
-            filteredStudents.forEach((s) => (on ? next.add(s.uuid) : next.delete(s.uuid)));
-            return next;
-        });
-    const selectedReportTerm = terms.find((t) => t.uuid === reportTerm);
-
-    const generateReports = async () => {
-        if (!picked.size || !reportTerm) return;
-        setGenerating(true);
-        try {
-            const response = await bulkCreate([...picked], reportTerm);
-            if (response.success) {
-                const failed = response.data?.failed?.length ?? 0;
-                if (failed) toast.warning(response.message);
-                else toast.success(response.message);
-                setPicked(new Set());
-            } else {
-                toast.error(response.message);
-            }
-        } catch (error: any) {
-            toast.error(error?.response?.data?.message || error.message || 'Could not generate reports');
-        } finally {
-            setGenerating(false);
-        }
-    };
     /** Moves a subject and saves the new order; puts it back if saving fails. */
     const moveSubject = async (uuid: string, toIndex: number) => {
         const from = subjects.findIndex((s) => s.uuid === uuid);
@@ -238,128 +173,9 @@ export default function ClassDetailPage() {
                     <TabsTrigger value='attendance'>Attendance</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value='students' className='space-y-4 pt-4'>
-                    <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-                        <div className='relative w-full sm:max-w-xs'>
-                            <Search className='absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground'/>
-                            <Input
-                                placeholder='Search'
-                                className='pl-8'
-                                value={studentSearch}
-                                onChange={(e) => setStudentSearch(e.target.value)}
-                            />
-                        </div>
-                        <Button
-                            size='sm'
-                            onClick={() => {
-                                setActiveStudent(null);
-                                setStudentFormOpen(true);
-                            }}
-                        >
-                            <Plus className='h-4 w-4'/>
-                            Add student
-                        </Button>
-                    </div>
-
-                    {picked.size > 0 && (
-                        <div className='flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm'>
-                            <span className='font-medium'>{picked.size} selected</span>
-                            <Select value={reportTerm} onValueChange={(value) => value && setReportTerm(value)}>
-                                <SelectTrigger className='h-8 w-56' aria-label='Term to generate reports for'>
-                                    <SelectValue placeholder='Choose a term'>
-                                        {selectedReportTerm
-                                            ? `${selectedReportTerm.session} - ${selectedReportTerm.term ?? ''}${selectedReportTerm.status === 'ACTIVE' ? ' (Active)' : ''}`
-                                            : undefined}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {terms.map((t) => (
-                                        <SelectItem key={t.uuid} value={t.uuid}>
-                                            {t.session} - {t.term}{t.status === 'ACTIVE' ? ' (Active)' : ''}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button size='sm' disabled={generating || !reportTerm} onClick={generateReports}>
-                                <FileText className='h-4 w-4'/>
-                                {generating ? 'Generating...' : `Generate ${picked.size === 1 ? 'report' : 'reports'}`}
-                            </Button>
-                            <Button size='sm' variant='ghost' disabled={generating} onClick={() => setPicked(new Set())}>
-                                Clear
-                            </Button>
-                            <span className='text-xs text-muted-foreground'>Existing reports for the term are refreshed, not duplicated.</span>
-                        </div>
-                    )}
-
-                    <div className='overflow-x-auto rounded-md border'>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className='w-10'>
-                                        <Checkbox
-                                            aria-label='Select all students shown'
-                                            checked={allShownPicked}
-                                            onCheckedChange={(checked) => toggleAllShown(checked === true)}
-                                        />
-                                    </TableHead>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Parent</TableHead>
-                                    <TableHead>Gender</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className='text-right'>Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {filteredStudents.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className='h-24 text-center text-muted-foreground'>
-                                            No students found.
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    filteredStudents.map((student) => (
-                                        <TableRow key={student.uuid} data-state={picked.has(student.uuid) ? 'selected' : undefined}>
-                                            <TableCell>
-                                                <Checkbox
-                                                    aria-label={`Select ${student.name}`}
-                                                    checked={picked.has(student.uuid)}
-                                                    onCheckedChange={(checked) => togglePicked(student.uuid, checked === true)}
-                                                />
-                                            </TableCell>
-                                            <TableCell className='font-medium'>
-                                                <div className='flex items-center gap-2'>
-                                                    <Avatar className='h-8 w-8'>
-                                                        <AvatarImage src={student.avatar || ''} alt={student.name}/>
-                                                        <AvatarFallback>{student.name.charAt(0).toUpperCase()}</AvatarFallback>
-                                                    </Avatar>
-                                                    {student.name}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>{student.parent?.name || '—'}</TableCell>
-                                            <TableCell>{student.gender || '—'}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={student.status === 'active' ? 'default' : 'secondary'} className='capitalize'>
-                                                    {student.status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className='text-right'>
-                                                <Button
-                                                    variant='ghost'
-                                                    size='icon'
-                                                    onClick={() => {
-                                                        setActiveStudent(student);
-                                                        setStudentDetailOpen(true);
-                                                    }}
-                                                >
-                                                    <Eye className='h-4 w-4'/>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </div>
+                <TabsContent value='students' className='pt-4'>
+                    {/* The same as the Students page, for this class. */}
+                    <StudentsPanel students={students} fetchData={fetchData} lockedClassUuid={classUuid}/>
                 </TabsContent>
 
                 <TabsContent value='subjects' className='space-y-4 pt-4'>
@@ -503,19 +319,6 @@ export default function ClassDetailPage() {
                 </TabsContent>
             </Tabs>
 
-            <StudentFormSheet
-                key={`${studentFormOpen}-${activeStudent?.uuid ?? 'new'}`}
-                open={studentFormOpen}
-                onOpenChange={setStudentFormOpen}
-                student={activeStudent}
-                lockedClassUuid={classUuid}
-                onSaved={fetchData}
-            />
-            <StudentDetailSheet
-                open={studentDetailOpen}
-                onOpenChange={setStudentDetailOpen}
-                student={activeStudent}
-            />
             <SubjectFormSheet
                 key={`${subjectFormOpen}-${activeSubject?.uuid ?? 'new'}`}
                 classUuid={classUuid}

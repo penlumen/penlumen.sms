@@ -8,7 +8,6 @@ import {
     Download,
     Eye,
     Filter,
-    MoreVertical,
     Pencil,
     Search,
     Trash2,
@@ -29,13 +28,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
     Dialog,
     DialogContent,
@@ -47,6 +39,7 @@ import {
 import type {StudentRecord} from '@/components/app/student-form-sheet';
 import {StudentBulkBar} from '@/components/app/student-bulk-bar';
 import {formatDate} from '@/lib/date';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 const PAGE_SIZE = 10;
 const ALL_CLASSES = 'all';
@@ -176,25 +169,22 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
                             }}
                         />
                     </div>
-                    <Select
+                    <SearchableSelect
+                        className='w-full sm:w-44'
                         value={classFilter}
                         onValueChange={(value) => {
-                            if (!value) return;
                             setClassFilter(value);
                             setPage(1);
                         }}
-                    >
-                        <SelectTrigger className='w-full sm:w-44' aria-label='Class'>
-                            <SelectValue>{classLabel}</SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL_CLASSES}>All classes</SelectItem>
-                            {classes.map(([uuid, name]) => (
-                                <SelectItem key={uuid} value={uuid}>{name}</SelectItem>
-                            ))}
-                            {someWithoutClass && <SelectItem value={NO_CLASS}>No class</SelectItem>}
-                        </SelectContent>
-                    </Select>
+                        searchPlaceholder='Search classes'
+                        emptyText='No class matches.'
+                        aria-label='Class'
+                        options={[
+                            {value: ALL_CLASSES, label: 'All classes'},
+                            ...classes.map(([uuid, name]) => ({value: uuid, label: name})),
+                            ...(someWithoutClass ? [{value: NO_CLASS, label: 'No class'}] : []),
+                        ]}
+                    />
                 </div>
                 <div className='flex items-center gap-2'>
                     <Popover>
@@ -306,30 +296,38 @@ export function StudentsTable({students, onView, onViewParent, onEdit, fetchData
                                         </Badge>
                                     </TableCell>
                                     <TableCell className='text-right'>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant='ghost' size='icon'>
-                                                    <MoreVertical className='h-4 w-4'/>
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align='end'>
-                                                <DropdownMenuItem onClick={() => onView(student)}>
-                                                    <Eye className='h-4 w-4'/>
-                                                    View
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => onEdit(student)}>
-                                                    <Pencil className='h-4 w-4'/>
-                                                    Edit
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem
-                                                    className='text-destructive'
-                                                    onClick={() => setPendingDelete(student)}
-                                                >
-                                                    <Trash2 className='h-4 w-4'/>
-                                                    Delete
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        <div className='flex items-center justify-end gap-1'>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                className='h-8 w-8'
+                                                title='View'
+                                                aria-label={`View ${student.name}`}
+                                                onClick={() => onView(student)}
+                                            >
+                                                <Eye className='h-4 w-4'/>
+                                            </Button>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                className='h-8 w-8'
+                                                title='Edit'
+                                                aria-label={`Edit ${student.name}`}
+                                                onClick={() => onEdit(student)}
+                                            >
+                                                <Pencil className='h-4 w-4'/>
+                                            </Button>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                className='h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive'
+                                                title='Delete'
+                                                aria-label={`Delete ${student.name}`}
+                                                onClick={() => setPendingDelete(student)}
+                                            >
+                                                <Trash2 className='h-4 w-4'/>
+                                            </Button>
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             ))

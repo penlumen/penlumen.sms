@@ -30,6 +30,7 @@ import type {PersonRecord} from '@/components/app/person-form-sheet';
 import {Checkbox} from '@/components/ui/checkbox';
 import {PhoneInput} from '@/components/ui/phone-input';
 import {RefreshCw} from 'lucide-react';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 export interface StudentRecord {
     uuid: string;
@@ -331,43 +332,33 @@ export function StudentFormSheet({open, onOpenChange, student, lockedClassUuid, 
                                 </p>
                             </div>
                         ) : (
-                            <Select
+                            <SearchableSelect
                                 value={formData.parent_uuid || NO_PARENT}
                                 onValueChange={(value) => setFormData({...formData, parent_uuid: value === NO_PARENT ? '' : value})}
-                            >
-                                <SelectTrigger className='w-full'>
-                                    <SelectValue placeholder='Select option'/>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={NO_PARENT}>No parent yet</SelectItem>
-                                    {parents.map((parent) => (
-                                        <SelectItem key={parent.uuid} value={parent.uuid}>
-                                            {parent.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                placeholder='Select parent'
+                                searchPlaceholder='Search parents'
+                                emptyText='No parent matches.'
+                                aria-label='Parent'
+                                options={[
+                                    {value: NO_PARENT, label: 'No parent yet'},
+                                    ...parents.map((parent) => ({value: parent.uuid, label: parent.name})),
+                                ]}
+                            />
                         )}
                     </div>
 
                     <div className='space-y-2'>
                         <Label>Class</Label>
-                        <Select
+                        <SearchableSelect
                             value={formData.class_uuid}
                             onValueChange={(value) => setFormData({...formData, class_uuid: value})}
                             disabled={!!lockedClassUuid}
-                        >
-                            <SelectTrigger className='w-full'>
-                                <SelectValue placeholder='Select class'/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                {classes.map((cls) => (
-                                    <SelectItem key={cls.uuid} value={cls.uuid}>
-                                        {cls.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            placeholder='Select class'
+                            searchPlaceholder='Search classes'
+                            emptyText='No class matches.'
+                            aria-label='Class'
+                            options={classes.map((cls) => ({value: cls.uuid, label: cls.name}))}
+                        />
                     </div>
 
                     {isEdit && (
