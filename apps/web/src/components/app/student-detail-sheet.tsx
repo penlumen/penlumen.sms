@@ -1,39 +1,17 @@
 'use client';
 
-import {useEffect, useState} from 'react';
-import {useRouter} from 'next/navigation';
 import {toast} from 'sonner';
-import {Copy, Eye, Plus, Trash2} from 'lucide-react';
+import {Copy} from 'lucide-react';
 
-import {useResult} from '@/hooks/result';
 import {useStudentAttendance} from '@/hooks/student-attendance';
-import {useCalendar} from '@/hooks/calendar';
-import {StudentInvoices} from '@/components/app/student-invoices';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
-import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
-import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Sheet,
     SheetContent,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import type {StudentRecord} from '@/components/app/student-form-sheet';
 import {AttendanceReview} from '@/components/app/attendance-review';
 import {formatDate} from '@/lib/date';
@@ -64,81 +42,14 @@ function Field({label, value}: { label: string; value?: React.ReactNode }) {
     );
 }
 
+/**
+ * A student's details and attendance. Reports are on the Reports page, and
+ * invoices under Billing.
+ */
 export function StudentDetailSheet({open, onOpenChange, student, onViewParent}: StudentDetailSheetProps) {
-    const router = useRouter();
-    const {show, create, remove} = useResult();
     const {history} = useStudentAttendance();
-    const {index: indexCalendars} = useCalendar();
-    const [results, setResults] = useState<any[]>([]);
-    const [calendars, setCalendars] = useState<any[]>([]);
-    const [selectedCalendar, setSelectedCalendar] = useState<string>('');
-    const [termPickerOpen, setTermPickerOpen] = useState(false);
-    const [creating, setCreating] = useState(false);
-    const [pendingDelete, setPendingDelete] = useState<any | null>(null);
-
-    const fetchResults = async () => {
-        if (!student) return;
-        const response = await show(student.uuid);
-        if (response.success) {
-            setResults(response.data.results || []);
-        }
-    };
-
-    const fetchCalendars = async () => {
-        const response = await indexCalendars();
-        if (response.success) {
-            const list = response.data.calendars || [];
-            setCalendars(list);
-            const active = list.find((c: any) => c.status === 'ACTIVE');
-            setSelectedCalendar(active?.uuid || list[0]?.uuid || '');
-        }
-    };
-
-    useEffect(() => {
-        if (open && student) {
-            void Promise.resolve().then(() => Promise.all([
-                fetchResults(),
-                fetchCalendars(),
-            ]));
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, student]);
 
     if (!student) return null;
-
-    const handleNewResult = async () => {
-        setCreating(true);
-        try {
-            const response = await create(student.uuid, selectedCalendar || undefined);
-            if (response.success) {
-                setTermPickerOpen(false);
-                router.push(`/staff/reports/${response.data.result.uuid}`);
-            } else {
-                toast.error(response.message || 'Could not generate report');
-            }
-        } catch (error: any) {
-            toast.error(error.message || 'Could not generate report');
-        } finally {
-            setCreating(false);
-        }
-    };
-
-    const handleDeleteResult = async () => {
-        if (!pendingDelete) return;
-        try {
-            const response = await remove(pendingDelete.uuid);
-            if (response.success) {
-                toast.success('Report deleted');
-                fetchResults();
-            } else {
-                toast.error(response.message || 'Failed to delete report');
-            }
-        } catch (error: any) {
-            toast.error(error.message || 'Failed to delete report');
-        } finally {
-            setPendingDelete(null);
-        }
-    };
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -170,8 +81,6 @@ export function StudentDetailSheet({open, onOpenChange, student, onViewParent}: 
                         <TabsList className='w-full'>
                             <TabsTrigger value='overview' className='flex-1'>Overview</TabsTrigger>
                             <TabsTrigger value='attendance' className='flex-1'>Attendance</TabsTrigger>
-                            <TabsTrigger value='results' className='flex-1'>Report</TabsTrigger>
-                            <TabsTrigger value='invoices' className='flex-1'>Invoice</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value='overview' className='pt-2'>
@@ -202,129 +111,9 @@ export function StudentDetailSheet({open, onOpenChange, student, onViewParent}: 
                                 fetchHistory={(month) => history(student.uuid, month)}
                             />
                         </TabsContent>
-
-                        <TabsContent value='results' className='pt-2 space-y-3'>
-                            <div className='flex justify-end'>
-                                <Popover open={termPickerOpen} onOpenChange={setTermPickerOpen}>
-                                    <PopoverTrigger asChild>
-                                        <Button size='sm'>
-                                            <Plus className='h-4 w-4'/>
-                                            Generate report
-                                        </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent align='end' className='w-64 space-y-3'>
-                                        <div className='space-y-1.5'>
-                                            <p className='text-xs font-medium text-muted-foreground'>
-                                                Generate report for
-                                            </p>
-                                            <Select value={selectedCalendar} onValueChange={setSelectedCalendar}>
-                                                <SelectTrigger className='w-full'>
-                                                    <SelectValue placeholder='Select term'/>
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {calendars.map((cal) => (
-                                                        <SelectItem key={cal.uuid} value={cal.uuid}>
-                                                            {cal.session} - {cal.term}
-                                                            {cal.status === 'ACTIVE' ? ' (Active)' : ''}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                        <Button
-                                            size='sm'
-                                            className='w-full'
-                                            disabled={creating || !selectedCalendar}
-                                            onClick={handleNewResult}
-                                        >
-                                            {creating ? 'Creating...' : 'Generate report'}
-                                        </Button>
-                                    </PopoverContent>
-                                </Popover>
-                            </div>
-
-                            {results.length === 0 ? (
-                                <p className='text-sm text-muted-foreground text-center py-6'>
-                                    No reports yet.
-                                </p>
-                            ) : (
-                                <div className='space-y-2'>
-                                    {results.map((result) => {
-                                        const count = result.assessments?.length || 0;
-                                        const aggregate = count > 0 ? Math.round(result.overall / count) : null;
-                                        return (
-                                            <div
-                                                key={result.uuid}
-                                                className='flex items-center justify-between rounded-md border px-3 py-2'
-                                            >
-                                                <div>
-                                                    <p className='text-sm font-medium'>
-                                                        {result.calendar?.session || '—'}
-                                                    </p>
-                                                    <p className='text-xs text-muted-foreground'>
-                                                        {result.calendar?.term || ''}
-                                                    </p>
-                                                </div>
-                                                <div className='text-right'>
-                                                    <p
-                                                        className={`text-sm font-semibold ${
-                                                            aggregate !== null && aggregate < 50
-                                                                ? 'text-destructive'
-                                                                : 'text-emerald-600'
-                                                        }`}
-                                                    >
-                                                        {aggregate !== null ? `${aggregate}%` : '—'}
-                                                    </p>
-                                                </div>
-                                                <div className='flex gap-1'>
-                                                    <Button
-                                                        variant='ghost'
-                                                        size='icon'
-                                                        onClick={() => router.push(`/staff/reports/${result.uuid}`)}
-                                                    >
-                                                        <Eye className='h-4 w-4'/>
-                                                    </Button>
-                                                    <Button
-                                                        variant='ghost'
-                                                        size='icon'
-                                                        className='text-destructive hover:text-destructive'
-                                                        onClick={() => setPendingDelete(result)}
-                                                    >
-                                                        <Trash2 className='h-4 w-4'/>
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </TabsContent>
-
-                        <TabsContent value='invoices' className='pt-2'>
-                            <StudentInvoices studentUuid={student.uuid}/>
-                        </TabsContent>
                     </Tabs>
                 </div>
             </SheetContent>
-
-            <Dialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Delete report</DialogTitle>
-                        <DialogDescription>
-                            This will permanently delete this report and its scores. Do you want to proceed?
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant='outline' onClick={() => setPendingDelete(null)}>
-                            Cancel
-                        </Button>
-                        <Button variant='destructive' onClick={handleDeleteResult}>
-                            Delete
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </Sheet>
     );
 }

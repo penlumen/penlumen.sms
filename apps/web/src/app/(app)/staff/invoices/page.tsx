@@ -41,6 +41,7 @@ import {BillingHeader, InvoiceStatusBadge} from '@/components/app/billing-ui';
 import {DataTransferMenu} from '@/components/app/data-transfer-menu';
 import {CreateInvoiceSheet, UpdateStatusSheet} from '@/components/app/invoice-sheets';
 import {formatDate} from '@/lib/date';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
@@ -270,24 +271,20 @@ export default function InvoicesPage() {
                             items: options.terms.map((t) => [t, t]),
                         },
                     ].map((filter) => (
-                        <Select
+                        <SearchableSelect
                             key={filter.label}
+                            className='w-full sm:w-40'
                             value={filter.value}
                             onValueChange={(value) => {
                                 filter.set(value);
                                 setPage(1);
                             }}
-                        >
-                            <SelectTrigger className='w-full sm:w-40' aria-label={filter.label}>
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={ALL}>{filter.all}</SelectItem>
-                                {filter.items.map(([value, label]) => (
-                                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            aria-label={filter.label}
+                            options={[
+                                {value: ALL, label: filter.all},
+                                ...filter.items.map(([value, label]) => ({value, label})),
+                            ]}
+                        />
                     ))}
                 </div>
                 <Button variant='outline' onClick={exportCsv} disabled={!filtered.length}>

@@ -37,6 +37,7 @@ import Cookies from 'js-cookie';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Label} from '@/components/ui/label';
 import {Textarea} from '@/components/ui/textarea';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 type ResultStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -305,15 +306,18 @@ export default function ReportsPage() {
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
-                <Select value={classUuid} onValueChange={filterBy(setClassUuid)}>
-                    <SelectTrigger className='w-full lg:w-48' aria-label='Filter by class'>
-                        <SelectValue/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={ALL}>{data?.filters.all_classes === false ? 'All my classes' : 'All classes'}</SelectItem>
-                        {classes.map((c) => <SelectItem key={c.uuid} value={c.uuid}>{c.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+                <SearchableSelect
+                    className='w-full lg:w-48'
+                    value={classUuid}
+                    onValueChange={filterBy(setClassUuid)}
+                    searchPlaceholder='Search classes'
+                    emptyText='No class matches.'
+                    aria-label='Filter by class'
+                    options={[
+                        {value: ALL, label: data?.filters.all_classes === false ? 'All my classes' : 'All classes'},
+                        ...classes.map((c) => ({value: c.uuid, label: c.name})),
+                    ]}
+                />
                 <Select value={status} onValueChange={(value) => filterBy(setStatus)(value as ResultStatus | typeof ALL)}>
                     <SelectTrigger className='w-full lg:w-44' aria-label='Filter by status'>
                         <SelectValue/>

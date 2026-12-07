@@ -101,8 +101,9 @@ export default function SchedulePage() {
                         <TableRow>
                             <TableHead>Session</TableHead>
                             <TableHead>Term</TableHead>
-                            <TableHead>Next term resumption</TableHead>
+                            <TableHead>Open date</TableHead>
                             <TableHead>Close date</TableHead>
+                            <TableHead>Next term date</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className='text-right'>Actions</TableHead>
                         </TableRow>
@@ -110,7 +111,7 @@ export default function SchedulePage() {
                     <TableBody>
                         {sections.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className='h-24 text-center text-muted-foreground'>
+                                <TableCell colSpan={7} className='h-24 text-center text-muted-foreground'>
                                     No sections yet.
                                 </TableCell>
                             </TableRow>
@@ -120,10 +121,13 @@ export default function SchedulePage() {
                                     <TableCell className='font-medium'>{section.session}</TableCell>
                                     <TableCell className='capitalize'>{section.term}</TableCell>
                                     <TableCell>
-                                        {formatDate(section.next_term_resumption_date)}
+                                        {formatDate(section.open_date)}
                                     </TableCell>
                                     <TableCell>
                                         {formatDate(section.close_date)}
+                                    </TableCell>
+                                    <TableCell>
+                                        {formatDate(section.next_term_resumption_date)}
                                     </TableCell>
                                     <TableCell>
                                         <Badge variant={section.status === 'ACTIVE' ? 'default' : 'secondary'}>

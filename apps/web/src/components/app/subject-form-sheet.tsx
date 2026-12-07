@@ -9,13 +9,13 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Textarea} from '@/components/ui/textarea';
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {
     Sheet,
     SheetContent,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import {SearchableSelect} from '@/components/ui/searchable-select';
 
 export interface SubjectRecord {
     uuid: string;
@@ -110,19 +110,18 @@ export function SubjectFormSheet({classUuid, open, onOpenChange, subject, onSave
                     </div>
                     <div className='space-y-2'>
                         <Label>Teacher</Label>
-                        <Select value={teacher} onValueChange={setTeacher}>
-                            <SelectTrigger className='w-full'>
-                                <SelectValue placeholder='Select teacher' />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={NO_TEACHER}>No teacher yet</SelectItem>
-                                {teachers.map((t) => (
-                                    <SelectItem key={t.uuid} value={t.uuid}>
-                                        {t.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                            value={teacher}
+                            onValueChange={setTeacher}
+                            placeholder='Select teacher'
+                            searchPlaceholder='Search staff'
+                            emptyText='No staff match.'
+                            aria-label='Teacher'
+                            options={[
+                                {value: NO_TEACHER, label: 'No teacher yet'},
+                                ...teachers.map((t) => ({value: t.uuid, label: t.name})),
+                            ]}
+                        />
                         <p className='text-xs text-muted-foreground'>
                             They can set tests and exams for this subject in connected apps.
                         </p>

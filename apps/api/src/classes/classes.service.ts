@@ -10,6 +10,7 @@ import { CacheService } from '../cache/cache.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { WebhooksService } from '../integrations/webhooks.service.js';
 import { DecodedUser } from '../common/types/auth.js';
+import { PARENT_OMIT } from '../students/students.service.js';
 
 @Injectable()
 export class ClassesService {
@@ -246,7 +247,14 @@ export class ClassesService {
 
     const classData = await this.prisma.class.findUnique({
       where: { uuid },
-      include: { teacher: true, students: true },
+      include: {
+        teacher: { omit: PARENT_OMIT },
+        // The same as the Students list: each student's parent and class.
+        students: {
+          include: { parent: { omit: PARENT_OMIT }, class: true },
+          orderBy: { name: 'asc' },
+        },
+      },
     });
 
     if (!classData) {

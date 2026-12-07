@@ -1,11 +1,12 @@
 'use client';
 
 import {useState} from 'react';
-import {Check, ChevronDown, X} from 'lucide-react';
+import {Check, ChevronDown, Search, X} from 'lucide-react';
 
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
+import {Input} from '@/components/ui/input';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 
 interface Option {
@@ -24,6 +25,11 @@ interface TagMultiSelectProps {
 
 export function TagMultiSelect({label, placeholder, options, selected, all, onChange}: TagMultiSelectProps) {
     const [open, setOpen] = useState(false);
+    // Narrows the list, for schools with many staff or parents.
+    const [query, setQuery] = useState('');
+    const shown = query
+        ? options.filter((o) => o.name.toLowerCase().includes(query.trim().toLowerCase()))
+        : options;
 
     const toggleAll = () => {
         onChange(all ? selected : [], !all);
@@ -42,7 +48,7 @@ export function TagMultiSelect({label, placeholder, options, selected, all, onCh
     return (
         <div className='space-y-2'>
             <label className='text-sm font-medium'>{label}</label>
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(''); }}>
                 <PopoverTrigger asChild>
                     <Button
                         type='button'
@@ -53,7 +59,17 @@ export function TagMultiSelect({label, placeholder, options, selected, all, onCh
                         <ChevronDown className='h-4 w-4 opacity-50'/>
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent align='start' className='w-64 max-h-72 overflow-y-auto space-y-1'>
+                <PopoverContent align='start' className='w-[var(--radix-popover-trigger-width)] min-w-64 max-h-80 overflow-y-auto space-y-1'>
+                    <div className='relative'>
+                        <Search className='absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground'/>
+                        <Input
+                            className='h-9 pl-8'
+                            placeholder={`Search ${placeholder.replace(/^Select /, '').toLowerCase()}`}
+                            aria-label={`Search ${label.toLowerCase()}`}
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                        />
+                    </div>
                     <button
                         type='button'
                         onClick={toggleAll}
@@ -63,7 +79,10 @@ export function TagMultiSelect({label, placeholder, options, selected, all, onCh
                         <span className='font-medium'>All</span>
                     </button>
                     <div className='h-px bg-border my-1'/>
-                    {options.map((option) => (
+                    {shown.length === 0 && (
+                        <p className='px-2 py-4 text-center text-sm text-muted-foreground'>Nothing matches.</p>
+                    )}
+                    {shown.map((option) => (
                         <button
                             key={option.uuid}
                             type='button'
