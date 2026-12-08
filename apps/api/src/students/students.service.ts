@@ -19,6 +19,8 @@ import { randomBytes } from 'crypto';
 import { Position } from '@prisma/client';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
 /** What a student's parent account never sends to the browser. */
@@ -70,7 +72,18 @@ export class StudentsService {
         `${existing.name ?? 'A parent'} already has the email ${email}. Untick New parent and choose them from the list.`,
       );
     }
+    // A photo uploaded in the form is stored under the uuid the account will get.
+    const uuid =
+      typeof input?.uuid === 'string' && UUID.test(input.uuid)
+        ? input.uuid
+        : undefined;
+    const avatar =
+      uuid && typeof input?.avatar === 'string' && input.avatar.trim()
+        ? input.avatar.trim()
+        : null;
     return {
+      ...(uuid ? { uuid } : {}),
+      avatar,
       name,
       email,
       position,

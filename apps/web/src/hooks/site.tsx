@@ -42,7 +42,7 @@ export interface SiteEvent {
     end_time: string | null;
     location: string | null;
     branch: { uuid: string; name: string };
-    calendar: { uuid: string; session: string; term: string | null };
+    calendar: { uuid: string; session: string; term: string | null; status?: 'ACTIVE' | 'INACTIVE' };
 }
 
 interface SiteState {

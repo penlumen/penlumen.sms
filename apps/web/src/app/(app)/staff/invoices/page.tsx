@@ -16,6 +16,7 @@ import {
     toNumber,
     useBilling,
 } from '@/hooks/billing';
+import {useCalendar} from '@/hooks/calendar';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Input} from '@/components/ui/input';
@@ -49,12 +50,15 @@ const ALL = 'all';
 export default function InvoicesPage() {
     const router = useRouter();
     const {invoices: fetchInvoices, removeInvoice, bulkStatus, bulkDelete} = useBilling();
+    const {active: fetchActiveTerm} = useCalendar();
     const [invoices, setInvoices] = useState<InvoiceListItem[] | null>(null);
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<InvoiceStatus | typeof ALL>(ALL);
     const [classFilter, setClassFilter] = useState(ALL);
     const [sessionFilter, setSessionFilter] = useState(ALL);
     const [termFilter, setTermFilter] = useState(ALL);
+    // The active term, so the page opens on it; stays on "all" when no term is active.
+    const [current, setCurrent] = useState<{ session: string; term: string | null } | null>(null);
     const [page, setPage] = useState(1);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [createOpen, setCreateOpen] = useState(false);
@@ -74,6 +78,15 @@ export default function InvoicesPage() {
 
     useEffect(() => {
         load();
+        fetchActiveTerm()
+            .then((r) => {
+                const active = r.success ? r.data.calendar : null;
+                if (!active) return;
+                setCurrent({session: active.session, term: active.term});
+                setSessionFilter(active.session);
+                if (active.term) setTermFilter(active.term);
+            })
+            .catch(() => undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -104,10 +117,11 @@ export default function InvoicesPage() {
             classes: [...new Map(list.filter((i) => i.class).map((i) => [i.class!.uuid, i.class!.name])).entries()].sort(
                 (a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}),
             ),
-            sessions: unique(list.map((i) => i.calendar?.session)).reverse(),
-            terms: unique(list.map((i) => i.calendar?.term)),
+            // The active term is always offered, even before any invoice is issued for it.
+            sessions: unique([...list.map((i) => i.calendar?.session), current?.session]).reverse(),
+            terms: unique([...list.map((i) => i.calendar?.term), current?.term]),
         };
-    }, [invoices]);
+    }, [invoices, current]);
 
     // Class and term narrow everything on the page, the totals included.
     const scoped = useMemo(

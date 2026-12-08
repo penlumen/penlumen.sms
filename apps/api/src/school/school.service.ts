@@ -574,7 +574,10 @@ export class SchoolService {
         end_time: true,
         location: true,
         branch: { select: { uuid: true, name: true } },
-        calendar: { select: { uuid: true, session: true, term: true } },
+        // status lets the site open on the current term.
+        calendar: {
+          select: { uuid: true, session: true, term: true, status: true },
+        },
       },
     });
 
