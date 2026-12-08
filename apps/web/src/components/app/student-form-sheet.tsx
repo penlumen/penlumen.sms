@@ -58,7 +58,7 @@ interface StudentFormSheetProps {
 
 const emptyForm = {name: '', reg_number: '', gender: '', date_of_birth: '', parent_uuid: '', class_uuid: '', avatar: '', status: 'active'};
 const NO_PARENT = 'none';
-const emptyParent = {name: '', email: '', contact: '', position: 'PARENT'};
+const emptyParent = {name: '', email: '', contact: '', position: 'PARENT', avatar: ''};
 
 export function StudentFormSheet({open, onOpenChange, student, lockedClassUuid, onSaved}: StudentFormSheetProps) {
     const {create, update, nextRegNumber} = useStudent();
@@ -88,6 +88,8 @@ export function StudentFormSheet({open, onOpenChange, student, lockedClassUuid, 
     // "New parent": add the parent along with the student instead of picking one.
     const [newParent, setNewParent] = useState(false);
     const [parentData, setParentData] = useState(emptyParent);
+    // Storage key for the new parent's photo; sent along so the account keeps it.
+    const [parentUuid, setParentUuid] = useState<string | null>(null);
     // The number the branch prefix would give; left as is, the server assigns it on save.
     const [suggested, setSuggested] = useState<string | null>(null);
 
@@ -155,7 +157,12 @@ export function StudentFormSheet({open, onOpenChange, student, lockedClassUuid, 
                 // Untouched suggestion: let the server take the next free number at save time.
                 ...(!isEdit && suggested && formData.reg_number.trim() === suggested ? {reg_number: ''} : {}),
                 ...(newParent
-                    ? {parent_uuid: '', new_parent: {...parentData, name: parentData.name.trim(), email: parentData.email.trim()}}
+                    ? {parent_uuid: '', new_parent: {
+                        ...parentData,
+                        name: parentData.name.trim(),
+                        email: parentData.email.trim(),
+                        ...(parentData.avatar && parentUuid ? {uuid: parentUuid} : {avatar: ''}),
+                    }}
                     : {}),
                 ...(entityUuid ? {uuid: entityUuid} : {}),
                 ...(faceDescriptor ? {face_descriptor: faceDescriptor} : {}),
@@ -283,6 +290,15 @@ export function StudentFormSheet({open, onOpenChange, student, lockedClassUuid, 
                         </div>
                         {newParent ? (
                             <div className='space-y-3 rounded-[10px] border border-border p-3'>
+                                <PhotoUpload
+                                    label='Parent passport'
+                                    folder='parents'
+                                    entityUuid={parentUuid || undefined}
+                                    onEntityUuid={setParentUuid}
+                                    value={parentData.avatar}
+                                    fallback={parentData.name}
+                                    onChange={(avatar) => setParentData((current) => ({...current, avatar}))}
+                                />
                                 <div className='space-y-1.5'>
                                     <Label htmlFor='new-parent-name' className='text-xs'>Full name</Label>
                                     <Input

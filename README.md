@@ -15,8 +15,8 @@ and invoices, events and notifications.
 | **Status** | In use |
 | **Repository** | `penlumen/penlumen.sms` |
 
-Penlumen School is the **hub** for Penlumen's other apps. [Exams (AMS)](../ams),
-[Learn (LMS)](../lms) and [Lab (VLS)](../vls) sign people in through it,
+Penlumen School is the **hub** for Penlumen's other apps. [Exams (AMS)](https://github.com/penlumen/penlumen.ams),
+[Learn (LMS)](https://github.com/penlumen/penlumen.lms) and [Lab (VLS)](https://github.com/penlumen/penlumen.vls) sign people in through it,
 read the school's people and classes from it, and send scores back to its
 report cards. [`docs/integrations.md`](docs/integrations.md) is the contract.
 

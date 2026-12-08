@@ -7,6 +7,7 @@ import {toast} from 'sonner';
 import {CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, MoreVertical, Plus, Search, Trash2, XCircle} from 'lucide-react';
 
 import {useResult} from '@/hooks/result';
+import {useCalendar} from '@/hooks/calendar';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -95,6 +96,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 export default function ReportsPage() {
     const router = useRouter();
     const {index, remove, bulkStatus, bulkDelete} = useResult();
+    const {active: fetchActiveTerm} = useCalendar();
     // Same rule as the API: administrators approve and reject.
     const viewer = JSON.parse(Cookies.get('user') || 'null');
     const isAdmin = ['ROOT', 'ADMIN'].includes(viewer?.role) || viewer?.position === 'ADMINISTRATIVE';
@@ -107,7 +109,8 @@ export default function ReportsPage() {
     const [loading, setLoading] = useState(true);
     const [classUuid, setClassUuid] = useState(ALL);
     const [status, setStatus] = useState<ResultStatus | typeof ALL>(ALL);
-    const [term, setTerm] = useState(ALL);
+    // null until the active term is known, so the first load already shows the current term.
+    const [term, setTerm] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [debounced, setDebounced] = useState('');
     const [page, setPage] = useState(1);
@@ -129,7 +132,15 @@ export default function ReportsPage() {
         setPage(1);
     };
 
+    useEffect(() => {
+        fetchActiveTerm()
+            .then((r) => setTerm((r.success && r.data.calendar?.uuid) || ALL))
+            .catch(() => setTerm(ALL));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const load = async () => {
+        if (term === null) return;
         setLoading(true);
         try {
             const response = await index({page, status, class_uuid: classUuid, calendar_uuid: term, search: debounced});
@@ -156,7 +167,7 @@ export default function ReportsPage() {
     const exportCsv = async () => {
         setExporting(true);
         try {
-            const filters = {status, class_uuid: classUuid, calendar_uuid: term, search: debounced, limit: 100};
+            const filters = {status, class_uuid: classUuid, calendar_uuid: term ?? ALL, search: debounced, limit: 100};
             const rows: ReportRow[] = [];
             for (let p = 1; ; p++) {
                 const response = await index({...filters, page: p});
@@ -327,7 +338,7 @@ export default function ReportsPage() {
                         {(Object.keys(STATUS) as ResultStatus[]).map((s) => <SelectItem key={s} value={s}>{STATUS[s].label}</SelectItem>)}
                     </SelectContent>
                 </Select>
-                <Select value={term} onValueChange={filterBy(setTerm)}>
+                <Select value={term ?? ALL} onValueChange={filterBy(setTerm)}>
                     <SelectTrigger className='w-full lg:w-56' aria-label='Filter by term'>
                         <SelectValue/>
                     </SelectTrigger>

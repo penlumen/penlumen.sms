@@ -1,6 +1,6 @@
 'use client';
 
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 
 import {type SiteEvent, useSite} from '@/hooks/site';
 import {eventMonthHeading, isUpcoming, termLabel} from '@/lib/site-format';
@@ -10,13 +10,22 @@ import {Container, EmptyState, EventCard, PageHero, Reveal} from '@/components/g
 import {cn} from '@/lib/utils';
 
 const ALL = 'all';
+// Each campus has its own active term, so "current" matches all of them.
+const CURRENT = 'current';
 
 export default function EventsPage() {
     const {site, events, loading, fallbackName} = useSite();
     const name = site?.name || fallbackName;
     const [view, setView] = useState<'upcoming' | 'past'>('upcoming');
     const [term, setTerm] = useState(ALL);
+    const hasCurrent = events.some((e) => e.calendar.status === 'ACTIVE');
+    const [termTouched, setTermTouched] = useState(false);
     const [branch, setBranch] = useState(ALL);
+
+    // Open on the current term once events arrive; stay on "all" when no term is active.
+    useEffect(() => {
+        if (!termTouched) setTerm(hasCurrent ? CURRENT : ALL);
+    }, [hasCurrent, termTouched]);
 
     // Term and campus filters come from the schedules the events belong to.
     const terms = useMemo(() => {
@@ -33,7 +42,7 @@ export default function EventsPage() {
     const filtered = events.filter(
         (e) =>
             (view === 'upcoming' ? isUpcoming(e) : !isUpcoming(e)) &&
-            (term === ALL || e.calendar.uuid === term) &&
+            (term === ALL || (term === CURRENT ? e.calendar.status === 'ACTIVE' : e.calendar.uuid === term)) &&
             (branch === ALL || e.branch.uuid === branch),
     );
     // Past events read most-recent first.
@@ -82,12 +91,19 @@ export default function EventsPage() {
 
                         <div className='flex flex-wrap gap-3'>
                             {terms.length > 1 && (
-                                <Select value={term} onValueChange={setTerm}>
+                                <Select
+                                    value={term}
+                                    onValueChange={(value) => {
+                                        setTermTouched(true);
+                                        setTerm(value);
+                                    }}
+                                >
                                     <SelectTrigger className='w-56 rounded-full' aria-label='Filter by term'>
                                         <SelectValue/>
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value={ALL}>All terms</SelectItem>
+                                        {hasCurrent && <SelectItem value={CURRENT}>Current term</SelectItem>}
                                         {terms.map((t) => <SelectItem key={t.uuid} value={t.uuid}>{t.label}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
