@@ -353,7 +353,7 @@ function AppCard({
     );
 }
 
-/** School Settings › Integrations: the separate LMS, VLS and EMS apps. */
+/** School Settings › Integrations: the separate AES, LMS and MPL apps. */
 export function SchoolIntegrationsTab() {
     const {index} = useIntegrations();
     const [overview, setOverview] = useState<IntegrationsOverview | null>(null);

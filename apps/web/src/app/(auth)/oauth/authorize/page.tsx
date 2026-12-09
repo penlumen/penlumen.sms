@@ -9,7 +9,7 @@ import {homeFor} from '@/hooks/student-portal';
 import {AuthCard} from '@/components/auth/auth-card';
 
 /**
- * Where connected apps (LMS, VLS, EMS) send people to sign in. Uses the
+ * Where connected apps (AES, LMS, MPL) send people to sign in. Uses the
  * existing portal session, or sends them to log in first and back here.
  */
 export default function OAuthAuthorizePage() {

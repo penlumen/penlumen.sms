@@ -1,8 +1,8 @@
 # Connecting an app to Penlumen School
 
 Penlumen School is the student management system (SMS). The Learning
-Management System (LMS), Virtual Lab System (VLS) and Assessment Management System
-(AMS) are separate apps, each in its own repository and free to use any
+Management System (LMS), Multi Purpose Lab (MPL) and Assessment and Exam System
+(AES) are separate apps, each in its own repository and free to use any
 language or framework. This document is the contract between them.
 
 The SMS is the **hub**:

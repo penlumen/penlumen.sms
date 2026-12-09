@@ -716,14 +716,14 @@ model PasswordToken {
   @@index([user_uuid])
 }
 
-/// A separate Penlumen app (LMS, VLS, EMS) connected to a school. This
+/// A separate Penlumen app (AES, LMS, MPL) connected to a school. This
 /// system is its sign-in provider (OpenID Connect), data API and webhook
 /// source; see docs/integrations.md.
 model IntegrationApp {
   id                    Int      @id @default(autoincrement())
   uuid                  String   @unique @default(uuid())
   school_uuid           String
-  /// Catalog key: lms, vls or ems.
+  /// Catalog key: aes, lms or mpl (see app-catalog.ts).
   key                   String
   enabled               Boolean  @default(false)
   /// Where students and staff open the app.
