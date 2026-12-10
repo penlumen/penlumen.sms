@@ -179,7 +179,7 @@ export function setupSwagger(app: INestApplication): boolean {
         'the `x-school-token` that identifies the school, and `x-branch-session`',
         '(the active branch uuid) for branch-scoped routes.',
         '',
-        'Connected apps (AES, LMS, MPL) use the OpenID Connect and data API',
+        'Connected apps (AES, LMS, MVS) use the OpenID Connect and data API',
         'endpoints instead; see docs/integrations.md.',
       ].join('\n'),
     )
