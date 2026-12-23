@@ -34,20 +34,17 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
+
+COPY --from=builder --chown=bun:bun /app/.next/standalone ./
+COPY --from=builder --chown=bun:bun /app/.next/static ./.next/static
+
+# Only if the root public directory exists
+COPY --from=builder --chown=bun:bun /app/public ./public
 
 USER bun
 
-# Copy public folder safely (won't fail if apps/web/public does not exist)
-COPY --from=builder /app/apps/web/public* ./public/
-
-# Copy root static assets to the expected static directory
-COPY --from=builder --chown=bun:bun /app/.next/static ./.next/static
-
-# Copy the entire standalone monorepo output root
-COPY --from=builder --chown=bun:bun /app/.next/standalone ./
-
 EXPOSE 3000
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
 
-CMD ["bun", "run", "apps/web/server.js"]
+CMD ["bun", "server.js"]
