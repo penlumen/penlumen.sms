@@ -32,6 +32,10 @@
     "NEXT_PUBLIC_APP_ADDRESS"
   ],
   "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
@@ -41,12 +45,15 @@
       "cache": false,
       "persistent": true
     },
-    "dev": {
-      "cache": false,
-      "persistent": true
-    },
     "lint": {
       "dependsOn": ["^build"]
+    },
+    "cf:build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", ".open-next/**"]
+    },
+    "cf:deploy:only": {
+      "cache": false
     },
     "prisma:generate": {
       "cache": false
