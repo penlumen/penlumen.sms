@@ -7,15 +7,15 @@ services:
     container_name: school-backend
     restart: unless-stopped
     ports:
-      - '5445:5445'
+      - "5445:5445"
     environment:
-      NODE_ENV: production
       PORT: 5445
+      NODE_ENV: production
       JWT_SECRET: ${JWT_SECRET:-JWT_SECRET}
-      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
-      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
       WEB_APP_URL: ${WEB_APP_URL:-http://localhost:3000}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:5445}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-SETTINGS_ENCRYPTION_KEY}
       DATABASE_URL: ${DATABASE_URL:-postgresql://admin:password@postgres-db:5432/penlumen_sms?schema=public}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     depends_on:
@@ -28,11 +28,14 @@ services:
     build:
       context: apps/web
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5445}
+        NEXT_PUBLIC_SCHOOL_TOKEN: ${NEXT_PUBLIC_SCHOOL_TOKEN:-}
     image: school-frontend:1.0.0
     container_name: school-frontend
     restart: unless-stopped
     ports:
-      - '3000:3000'
+      - "3000:3000"
     depends_on:
       - school-backend
 
@@ -45,11 +48,11 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: penlumen_sms
     ports:
-      - '5432:5432'
+      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U admin']
+      test: ["CMD-SHELL", "pg_isready -U admin"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -59,11 +62,11 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - '6379:6379'
+      - "6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
