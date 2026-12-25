@@ -217,6 +217,17 @@ http://localhost:5445/api/docs.
 To run the whole stack in Docker instead: `cp .env.example .env` (set
 `JWT_SECRET` at least), then `docker compose up --build`.
 
+Each app can also be built on its own:
+
+```bash
+docker build -t penlumen-sms-api ./apps/api
+docker build -t penlumen-sms-web ./apps/web
+```
+
+The Docker Compose file builds the API and web app with their app directories
+as contexts, so their app-local Dockerfiles, lockfiles and environment files
+remain usable both independently and as part of the SMS stack.
+
 ---
 
 ## Settings

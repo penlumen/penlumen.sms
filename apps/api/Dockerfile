@@ -16,6 +16,7 @@ FROM oven/bun:1-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV PORT=5445
 
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/bun.lock* ./
@@ -26,6 +27,6 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/prisma.config.ts ./
 COPY --from=builder /app/prisma ./prisma
 
-EXPOSE 9323
+EXPOSE 5445
 
-CMD ["sh", "-c", "bunx prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "bunx prisma migrate deploy && bun run start:prod"]

@@ -11,14 +11,12 @@ WORKDIR /app
 ############################
 FROM base AS deps
 COPY package.json bun.lock* ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --ignore-scripts
 
 ############################
 # 3. Builder Stage
 ############################
 FROM base AS builder
-WORKDIR /app
-
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
@@ -39,12 +37,10 @@ ENV PORT=3000
 
 COPY --from=builder --chown=bun:bun /app/.next/standalone ./
 COPY --from=builder --chown=bun:bun /app/.next/static ./.next/static
-
-# Only if the root public directory exists
 COPY --from=builder --chown=bun:bun /app/public ./public
 
 USER bun
 
 EXPOSE 3000
 
-CMD ["bun", "run", "apps/web/server.js"]
+CMD ["bun", "server.js"]

@@ -1,8 +1,8 @@
 services:
   school-backend:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: apps/api
+      dockerfile: Dockerfile
     image: school-backend:1.0.0
     container_name: school-backend
     restart: unless-stopped
@@ -12,6 +12,10 @@ services:
       NODE_ENV: production
       PORT: 5445
       JWT_SECRET: ${JWT_SECRET:-JWT_SECRET}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
+      WEB_APP_URL: ${WEB_APP_URL:-http://localhost:3000}
       DATABASE_URL: ${DATABASE_URL:-postgresql://admin:password@postgres-db:5432/penlumen_sms?schema=public}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     depends_on:
@@ -22,11 +26,8 @@ services:
 
   school-frontend:
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
-        NEXT_PUBLIC_SCHOOL_TOKEN: ${NEXT_PUBLIC_SCHOOL_TOKEN:-}
+      context: apps/web
+      dockerfile: Dockerfile
     image: school-frontend:1.0.0
     container_name: school-frontend
     restart: unless-stopped
