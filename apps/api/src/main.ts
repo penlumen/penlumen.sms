@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { RequestMethod } from '@nestjs/common';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { setupSwagger } from './swagger.js';
@@ -17,7 +18,9 @@ async function bootstrap() {
   app.use(requestUrlMiddleware);
   // Spreadsheet imports send up to 2,000 rows as JSON.
   app.useBodyParser('json', { limit: '5mb' });
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix('api/v1', {
+    exclude: [{ path: '', method: RequestMethod.GET }],
+  });
   app.useGlobalFilters(new HttpExceptionFilter());
   const docs = setupSwagger(app);
 

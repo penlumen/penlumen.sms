@@ -41,6 +41,15 @@ export class CacheService implements OnModuleDestroy {
     return this.client.status === 'ready';
   }
 
+  async ping(): Promise<boolean> {
+    if (!this.ready) return false;
+    try {
+      return (await this.client.ping()) === 'PONG';
+    } catch {
+      return false;
+    }
+  }
+
   async get<T>(key: string): Promise<T | null> {
     if (!this.ready) return null;
     try {
