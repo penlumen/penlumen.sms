@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  HeadBucketCommand,
   ListObjectsV2Command,
   S3Client,
   ObjectCannedACL,
@@ -41,6 +42,16 @@ export class StorageService {
     this.publicBaseUrl =
       process.env.AWS_S3_PUBLIC_URL ||
       `https://${this.bucket}.s3.${process.env.AWS_REGION || 'eu-west-2'}.amazonaws.com`;
+  }
+
+  async ping(): Promise<boolean> {
+    if (!this.bucket) return false;
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**
