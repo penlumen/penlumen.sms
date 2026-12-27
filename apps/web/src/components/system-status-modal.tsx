@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {Cloud, Database, HardDrive, RefreshCw, Server} from 'lucide-react';
+import {Cloud, Database, ExternalLink, HardDrive, RefreshCw, Server} from 'lucide-react';
 
 import {Button} from '@/components/ui/button';
 import {
@@ -33,6 +33,7 @@ const statusItems = [
 ] as const;
 
 export function SystemStatusModal() {
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
     const [status, setStatus] = useState<SystemStatus | null>(null);
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -126,7 +127,15 @@ export function SystemStatusModal() {
                     })}
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-end gap-2">
+                    {apiUrl && (
+                        <Button asChild variant="outline" size="sm">
+                            <a href={apiUrl} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="size-4"/>
+                                Check Full Status
+                            </a>
+                        </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => void refreshStatus()} disabled={loading}>
                         <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`}/>
                         Refresh
