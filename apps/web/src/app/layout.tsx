@@ -4,6 +4,7 @@ import {Toaster} from '@/components/ui/sonner';
 import {DM_Sans, Geist_Mono} from 'next/font/google';
 import {fetchBrand, themeCss, THEME_STYLE_ID} from '@/lib/theme';
 import {BrandProvider} from '@/components/brand';
+import {SystemStatusModal} from '@/components/system-status-modal';
 
 const dmSans = DM_Sans({
     variable: '--font-dm-sans',
@@ -39,6 +40,7 @@ export default async function RootLayout({children}: { children: React.ReactNode
                 {/* The school's name and logo, for pages that show them. */}
                 <BrandProvider brand={{name, logo}}>
                     <main>{children}</main>
+                    <SystemStatusModal/>
                 </BrandProvider>
                 <Toaster/>
             </body>
